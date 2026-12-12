@@ -9,11 +9,10 @@
 __pycache__/
 .venv/
 
-# downloaded NPPAD runs and stage outputs (regenerable with prep/)
+# downloaded NPPAD runs and stage outputs (regenerable with prep/); data/roles/ is committed
 data/raw/
 data/recordings/
 data/prepared/
-data/roles/
 data/roles-*/
 fit/out/
 fit/out-*/

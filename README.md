@@ -183,6 +183,29 @@ pip install -r requirements.txt    # numpy, pandas, pyarrow, scipy
 cp .env.example .env               # then set ATAI_API_KEY (needed from Stage 4 on)
 ```
 
+## Skip Stages 0–3: the role files are in the repo
+
+`data/roles/` is committed: the files built by Stage 2 and checked by Stage 3 (14 MB, 610 files).
+With them you can go straight to [Stage 4](#stages-49-on-the-platform), and the app's replayer
+reads its delivery runs from there.
+
+```sh
+python prep/preflight_roles.py --roles data/roles    # to confirm: RESULT: PASS
+```
+
+| path | what it holds |
+|---|---|
+| `manifest.json` | the states, the channels, and every file and library piece with its source run |
+| `zscore_stats.json` | the library's per-channel mean and standard deviation, used to z-score every role |
+| `library/<state>__library.csv` | 10 files, 100 windows of 32 rows each |
+| `validation/`, `test/` | one file per run, with a `label` column |
+| `delivery/` | one file per run, **without** labels |
+| `delivery_labels/` | the delivery labels, row for row: held back from the model, used only to score Stage 7 |
+
+Without `--prepared`, the preflight skips the two checks that compare the files with
+`data/prepared/`, which only Stages 0–1 make. To rebuild them from NPPAD's raw
+runs, run Stages 0–3.
+
 ## The stages
 
 Everything runs from the project root.
@@ -314,4 +337,9 @@ NPPAD: *An open time-series simulated dataset covering various accidents for nuc
 plants*, Scientific Data (2022),
 [doi:10.1038/s41597-022-01879-1](https://doi.org/10.1038/s41597-022-01879-1).
 Data from [thu-inet/NuclearPowerPlantAccidentData](https://github.com/thu-inet/NuclearPowerPlantAccidentData),
-MIT licence.
+MIT licence, copyright (c) 2022 qiben-jy: see [`data/LICENSE-NPPAD.txt`](data/LICENSE-NPPAD.txt).
+
+The role files in `data/roles/` are derived from NPPAD's runs and stay under that licence. They
+are cut to the first 30 minutes, reduced to 12 channels, relabelled with the two merges,
+put onto a timestamp grid, and z-scored. The code is under the repo's
+[Apache License 2.0](LICENSE).
