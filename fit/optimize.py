@@ -27,9 +27,9 @@ and `states` where the blueprint takes them.
 Writes <out>/optimize_<optimization id>.json (the optimization, every trial, a summary) and
 <out>/project_state.json.
 
-    python optimize.py --roles roles --dry-run                   # the plan: no uploads, no jobs
-    python optimize.py --roles roles --k 5 31 --background       # 2 trials, detached
-    python optimize.py --resume opt_...                          # collect a run whose poller died
+    python fit/optimize.py --dry-run                   # the plan: no uploads, no jobs
+    python fit/optimize.py --k 5 31 --background       # 2 trials, detached
+    python fit/optimize.py --resume opt_...                          # collect a run whose poller died
 """
 import argparse
 import itertools
@@ -100,12 +100,12 @@ def summarize(trials, states):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--roles", default="roles", help="the role-file folder (with manifest.json)")
-    ap.add_argument("--out", default="out", help="where results, the upload cache and logs go")
-    ap.add_argument("--name", default="osm", help="a short name for platform objects")
-    ap.add_argument("--windows", type=int, nargs="+", default=[512])
-    ap.add_argument("--steps", type=int, nargs="+", default=[512])
-    ap.add_argument("--k", type=int, nargs="+", default=[5, 31])
+    ap.add_argument("--roles", default="data/roles", help="the role-file folder (with manifest.json)")
+    ap.add_argument("--out", default="fit/out", help="where results, the upload cache and logs go")
+    ap.add_argument("--name", default="nppad-osm", help="a short name for platform objects")
+    ap.add_argument("--windows", type=int, nargs="+", default=[16])
+    ap.add_argument("--steps", type=int, nargs="+", default=[16])
+    ap.add_argument("--k", type=int, nargs="+", default=[5, 15, 31])
     ap.add_argument("--metrics", nargs="+", default=["cosine"])
     ap.add_argument("--weights", nargs="+", default=["uniform"])
     ap.add_argument("--max-trials", type=int,
@@ -113,7 +113,7 @@ def main():
                          f"{DEFAULT_TRIALS}-trial random search)")
     ap.add_argument("--allow-gaps", action="store_true", help="allow step > window (skips the records between windows)")
     ap.add_argument("--blueprint", default="osm", help="blueprint key or blp_ id to copy into the project and optimize (default: the canonical osm)")
-    ap.add_argument("--project", default="Operational State Monitoring", help="the project to work in (created if you have none of that name)")
+    ap.add_argument("--project", default="OSM NPPAD", help="the project to work in (created if you have none of that name)")
     ap.add_argument("--upload-jobs", type=int, default=3)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--resume", metavar="OPT_ID")
@@ -169,7 +169,7 @@ def main():
     with open(path, "w") as f:
         json.dump({"endpoint": root(), "optimization": opt, "trials": trials, "summary": rows, "search_space": space,
                    "validation": [os.path.relpath(p, args.roles) for p in validation]}, f, indent=1)
-    log(f"wrote {path}; next: python promote_and_test.py --roles {args.roles} --out {args.out} --name {args.name}")
+    log(f"wrote {path}; next: python fit/test.py --background")
 
 
 if __name__ == "__main__":

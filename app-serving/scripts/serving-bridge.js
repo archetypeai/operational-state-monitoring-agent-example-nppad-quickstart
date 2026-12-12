@@ -1,6 +1,6 @@
 /**
  * The agent, on the Archetype AI platform: a bridge between the local broker and
- * a serving agent of the model fit/promote_and_test.py promoted (Stage 5).
+ * a serving agent of the model fit/test.py promoted (Stage 5).
  *
  *   nppad/sensors ──► bridge: up to N whole windows ──POST /query──► serving agent
  *                       ▲                                                  │
@@ -60,7 +60,7 @@ if (fs.existsSync(STATE)) {
 }
 const test = readJson(path.join(REPO, 'fit', 'out', 'test_state.json'));
 if (!test?.blueprint?.key) {
-	console.error('bridge: no fit/out/test_state.json: run fit/promote_and_test.py (Stage 5) first');
+	console.error('bridge: no fit/out/test_state.json: run fit/test.py (Stage 5) first');
 	process.exit(1);
 }
 /** The deployment an endpoint addresses, whatever hostname it arrives under (as fit/atai.py). */

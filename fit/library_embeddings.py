@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Path 2, step 6: the library's embeddings, and a 2-D view of them a live app can draw.
 
-    python library_embeddings.py --roles roles --out out              # one batch run per library file, then the view
-    python library_embeddings.py --roles roles --out out --serving    # a serving agent, one query per window
-    python library_embeddings.py --roles roles --out out --serving --session ses_...   # one already running
-    python library_embeddings.py --roles roles --out out --view       # the view again from the saved outputs, no platform calls
-    python library_embeddings.py --roles roles --out out --view-dir ../my-app/static
+    python fit/library_embeddings.py              # one batch run per library file, then the view
+    python fit/library_embeddings.py --serving    # a serving agent, one query per window
+    python fit/library_embeddings.py --serving --session ses_...   # one already running
+    python fit/library_embeddings.py --view       # the view again from the saved outputs, no platform calls
+    python fit/library_embeddings.py --view-dir ../my-app/static
 
 The promoted model is a kNN over the library's windows, but it is a registry artifact with
 no download route, so its reference windows can't be read back. They can be recomputed by
@@ -44,7 +44,7 @@ lands in the same coordinates: ((e / |e|) - mean) . row. It is a drawing, not th
 kNN decides in every dimension.
 
 Writes <out>/library_embeddings/<state>.csv (the batch outputs, large), <out>/library_embeddings.json
-(the summary) and <view-dir>/library-view.{json,bin} (default <out>). Ids go to
+(the summary) and <view-dir>/library-view.{json,bin} (default app-serving/static). Ids go to
 <out>/library_state.json, so a rerun resumes and cleanup.py deletes the sessions, deployment
 and package (the embeddings blueprint stays, and its optimization if one was made). A rerun for another
 blueprint stops rather than mixing two models' windows: it checks library_state.json and
@@ -71,7 +71,7 @@ from atai_http import (TERMINAL, agents, check_auth, create_package, deploy, dep
 from common import cache_path, example, load_manifest, log, role_paths, stamp  # noqa: E402
 from deliver import END_SLACK_MS, OUTPUT_WAIT_S, fetch, time_range, to_ms  # noqa: E402
 from optimize import pinned_values, search_space  # noqa: E402
-from promote_and_test import promote  # noqa: E402
+from test import promote  # noqa: E402
 from serve import MODEL, end, query_body, stop  # noqa: E402
 
 WORKERS = 4
@@ -357,14 +357,14 @@ def write_view(args, manifest, meta, t0):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--roles", default="roles")
-    ap.add_argument("--out", default="out")
-    ap.add_argument("--name", default="osm", help="prefixes the uploads and names the platform objects")
+    ap.add_argument("--roles", default="data/roles")
+    ap.add_argument("--out", default="fit/out")
+    ap.add_argument("--name", default="nppad-osm", help="prefixes the uploads and names the platform objects")
     ap.add_argument("--serving", action="store_true", help="embed through a serving session, a query per window")
     ap.add_argument("--session", help="with --serving: a session already running the embeddings blueprint")
     ap.add_argument("--model", default=MODEL, help="the `model` a query names")
     ap.add_argument("--view", action="store_true", help="only rebuild the view from <out>/library_embeddings/")
-    ap.add_argument("--view-dir", help="where library-view.{json,bin} go (default <out>)")
+    ap.add_argument("--view-dir", default="app-serving/static", help="where library-view.{json,bin} go (the app's static folder)")
     ap.add_argument("--refit", action="store_true",
                     help="make the embeddings blueprint with a 1-trial optimization rather than registering a copy")
     args = ap.parse_args(argv)
@@ -378,7 +378,7 @@ def main(argv=None):
     check_auth(log)
     ts_path = os.path.join(args.out, "test_state.json")
     if not os.path.exists(ts_path):
-        sys.exit(f"no {ts_path}: run promote_and_test.py first")
+        sys.exit(f"no {ts_path}: run test.py first")
     test = json.load(open(ts_path))
     key = test["blueprint"]["key"]
     # by id: a key registered in a project resolves only with ?project_id=
@@ -446,7 +446,7 @@ def main(argv=None):
                 f"embeddings on), batch deployment {state['deployment']}")
     run_all(args, manifest["library"]["files"], state, save, ensure_deployment)
     write_view(args, manifest, meta, t0)
-    log(f"next: python cleanup.py --out {args.out} --yes deletes the sessions, deployment and package")
+    log(f"next: python fit/cleanup.py --yes deletes the sessions, deployment and package")
     return 0
 
 

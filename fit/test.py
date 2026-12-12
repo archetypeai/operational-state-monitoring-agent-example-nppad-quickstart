@@ -15,8 +15,8 @@ Every id is saved in <out>/test_state.json as soon as it exists, so a rerun resu
 instead of promoting or testing again. This is the one-shot test: once its number is
 seen, the setting is frozen. Writes <out>/test.json.
 
-    python promote_and_test.py --roles roles --background
-    python promote_and_test.py --trial otr_... --background
+    python fit/test.py --background
+    python fit/test.py --trial otr_... --background
 """
 import argparse
 import glob
@@ -60,9 +60,9 @@ def promote(opt, trial, name, key=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--roles", default="roles")
-    ap.add_argument("--out", default="out")
-    ap.add_argument("--name", default="osm", help="the blueprint's name and the upload and eval names start with this")
+    ap.add_argument("--roles", default="data/roles")
+    ap.add_argument("--out", default="fit/out")
+    ap.add_argument("--name", default="nppad-osm", help="the blueprint's name and the upload and eval names start with this")
     ap.add_argument("--blueprint-key", help="promote under this key (needs the admin role outside projects); default: the platform's, <copy key>-otr_<trial id>")
     ap.add_argument("--trial", metavar="OTR_ID", help="promote this trial instead of the best one")
     ap.add_argument("--upload-jobs", type=int, default=3)
@@ -139,7 +139,7 @@ def main():
     json.dump(res, open(os.path.join(args.out, "test.json"), "w"), indent=1)
     print(f"\ntest, {len(paths)} files: macro-F1 {macro:.4f}  " + "  ".join(f"{s} {res['f1'][s]:.2f}" for s in states)
           + f"  windows {n:,}")
-    log(f"wrote {os.path.join(args.out, 'test.json')}; next: python deliver.py --roles {args.roles} --out {args.out} --name {args.name}")
+    log(f"wrote {os.path.join(args.out, 'test.json')}; next: python fit/deliver.py --background")
 
 
 if __name__ == "__main__":

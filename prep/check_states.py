@@ -112,12 +112,12 @@ def check(idx, prepared, window, k, seed=0):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--index", required=True)
-    ap.add_argument("--prepared", default="prepared")
-    ap.add_argument("--window", type=int, default=512, help="rows per window (use the window you expect to train with)")
+    ap.add_argument("--index", default="data/recordings/recordings.csv")
+    ap.add_argument("--prepared", default="data/prepared")
+    ap.add_argument("--window", type=int, default=16, help="rows per window (use the window you expect to train with)")
     ap.add_argument("--k", type=int, default=15)
     ap.add_argument("--warn-recall", type=float, default=0.5, help="flag states whose held-out recall is below this")
-    ap.add_argument("--out", help="write the report as JSON")
+    ap.add_argument("--out", default="data/reports/separability_w16_sgtr.json", help="write the report as JSON")
     a = ap.parse_args(argv)
     rep = check(read_index(a.index), a.prepared, a.window, a.k)
     print(f"leave-one-recording-out over {rep['recordings']} recordings, window {a.window}, kNN k={a.k}, "

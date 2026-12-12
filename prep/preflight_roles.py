@@ -175,10 +175,14 @@ def role_checks(roles, m, stats, index):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--roles", default="roles")
-    ap.add_argument("--prepared", help="the prepare.py output, to check pieces and scaling against it")
-    ap.add_argument("--index", help="recordings.csv, to check that groups stay in one role")
+    ap.add_argument("--roles", default="data/roles")
+    ap.add_argument("--prepared", default="data/prepared", help="the prepare.py output, to check pieces and scaling against it (skipped if missing)")
+    ap.add_argument("--index", default="data/recordings/recordings.csv", help="recordings.csv, to check that groups stay in one role (skipped if missing)")
     a = ap.parse_args(argv)
+    if a.prepared and not os.path.isdir(a.prepared):
+        a.prepared = None
+    if a.index and not os.path.exists(a.index):
+        a.index = None
     m = json.load(open(os.path.join(a.roles, "manifest.json")))
     stats = json.load(open(os.path.join(a.roles, m["zscore_stats"])))
     index = read_index(a.index) if a.index else None

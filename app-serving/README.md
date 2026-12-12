@@ -82,7 +82,7 @@ The Embedding tab draws the library the model compares each window with: 2,000 w
 To recompute it, for instance after promoting another model:
 
 ```sh
-python fit/library_embeddings.py --roles data/roles --out fit/out --name nppad-osm --view-dir app-serving/static
+python fit/library_embeddings.py      # from the repo root
 ```
 
 1. **Embeddings blueprint:** registers the promoted blueprint's document, with

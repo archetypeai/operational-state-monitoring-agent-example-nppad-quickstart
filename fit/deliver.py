@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Path 2, step 3: run the tested model over new recordings, as a customer would.
 
-Packages the blueprint promote_and_test.py made (<out>/test_state.json), unchanged (a
+Packages the blueprint test.py made (<out>/test_state.json), unchanged (a
 package carries no values), deploys it as `batch`, and runs it over the delivery files
 (no labels) in sessions: one by default, --files-per-run N for smaller batches (a failed
 session then costs less). Each session is one run over its files, given as source
@@ -15,8 +15,8 @@ instead of starting over. A rerun also replaces what can't finish: a failed pack
 rebuilt once, and a session that failed or ended `completed` with an output short of its
 file's end is ended and dropped, and its files get a new session.
 
-    python deliver.py --roles roles --background
-    python deliver.py --roles roles --resume          # collect the runs in runs.json
+    python fit/deliver.py --background
+    python fit/deliver.py --resume          # collect the runs in runs.json
 """
 import argparse
 import csv
@@ -257,9 +257,9 @@ def collect(args, state, state_path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--roles", default="roles")
-    ap.add_argument("--out", default="out")
-    ap.add_argument("--name", default="osm")
+    ap.add_argument("--roles", default="data/roles")
+    ap.add_argument("--out", default="fit/out")
+    ap.add_argument("--name", default="nppad-osm")
     ap.add_argument("--files-per-run", type=int, default=0, help="files per run (default 0: all in one run)")
     ap.add_argument("--upload-jobs", type=int, default=3)
     ap.add_argument("--resume", action="store_true", help="collect the runs in runs.json")
@@ -273,11 +273,11 @@ def main():
     state_path = os.path.join(args.out, "delivery", "runs.json")
     test_path = os.path.join(args.out, "test_state.json")
     if not os.path.exists(test_path):
-        sys.exit("no promoted blueprint yet: run promote_and_test.py first")
+        sys.exit("no promoted blueprint yet: run test.py first")
     test_state = json.load(open(test_path))
     if not same_deployment(test_state):
         sys.exit(f"the blueprint in {test_path} is on {test_state['endpoint']}, "
-                 f"a different deployment from {root()}: run promote_and_test.py here first")
+                 f"a different deployment from {root()}: run test.py here first")
     state = None
     if args.resume or os.path.exists(state_path):
         if not args.resume:
@@ -295,7 +295,7 @@ def main():
     state = start(args, manifest, state_path, test_state, state)
     if [r["session"] for r in state["runs"]] != before:
         collect(args, state, state_path)
-    log(f"next: python score.py --roles {args.roles} --out {args.out}")
+    log(f"next: python fit/score_delivery.py")
 
 
 if __name__ == "__main__":

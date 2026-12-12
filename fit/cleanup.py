@@ -2,8 +2,8 @@
 """Path 2, cleanup: delete the sessions, deployments and packages deliver.py, serve.py,
 library_embeddings.py and a serving app left on the platform.
 
-    python cleanup.py --out out           # list what would be deleted, and what stays
-    python cleanup.py --out out --yes     # delete it
+    python fit/cleanup.py           # list what would be deleted, and what stays
+    python fit/cleanup.py --yes     # delete it
 
 From the packages recorded in <out>/:
   app_serving_state.json   a serving app's, if its bridge was killed before it could delete
@@ -59,7 +59,7 @@ def targets(packages, deployments_of, sessions_of):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--out", default="out")
+    ap.add_argument("--out", default="fit/out")
     ap.add_argument("--yes", action="store_true", help="delete; without it, only list")
     a = ap.parse_args(argv)
     load_dotenv()

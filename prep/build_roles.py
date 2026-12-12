@@ -127,16 +127,19 @@ def build_library(prepared, library, states, window, per_state):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--index", required=True)
-    ap.add_argument("--prepared", default="prepared")
-    ap.add_argument("--out", default="roles")
-    ap.add_argument("--window", type=int, default=1024, help="rows per library window; the platform window should divide it")
-    ap.add_argument("--per-state", type=int, default=400, help="library windows per state")
+    ap.add_argument("--index", default="data/recordings/recordings.csv")
+    ap.add_argument("--prepared", default="data/prepared")
+    ap.add_argument("--out", default="data/roles")
+    ap.add_argument("--window", type=int, default=32, help="rows per library window; the platform window should divide it")
+    ap.add_argument("--per-state", type=int, default=100, help="library windows per state")
     ap.add_argument("--states", nargs="+", help="default: every state in the library recordings")
     ap.add_argument("--search-validation", nargs="+", metavar="RECORDING",
-                    help="the validation recordings scored during a search (default: all of them)")
+                    help="the validation recordings scored during a search (default: data/recordings/search_validation.txt, else all of them)")
     ap.add_argument("--decimals", type=int, default=4)
     a = ap.parse_args(argv)
+    sv = os.path.join(os.path.dirname(a.index), "search_validation.txt")
+    if a.search_validation is None and os.path.exists(sv):
+        a.search_validation = open(sv).read().split()
     idx = read_index(a.index)
     if "role" not in idx or (idx.role == "").any():
         raise SystemExit("every recording needs a role (fill the index or run split_roles.py)")
@@ -207,7 +210,7 @@ def main(argv=None):
               f"{sum(f['windows'] for f in files):,} windows of {a.window} rows")
     with open(os.path.join(a.out, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=1)
-    print(f"wrote {a.out}/ (manifest.json); check it with: python preflight_roles.py --roles {a.out}")
+    print(f"wrote {a.out}/ (manifest.json); check it with: python prep/preflight_roles.py")
     return manifest
 
 

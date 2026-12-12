@@ -11,7 +11,7 @@ manifest, a state with no windows and no predictions counting 0.
 Reports pooled and per recording, next to the test number (<out>/test.json) if present.
 Writes <out>/delivery/scores.json.
 
-    python score.py --roles roles --out out
+    python fit/score_delivery.py
 """
 import argparse
 import glob
@@ -59,8 +59,8 @@ def pairs(pred, labels):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--roles", default="roles")
-    ap.add_argument("--out", default="out")
+    ap.add_argument("--roles", default="data/roles")
+    ap.add_argument("--out", default="fit/out")
     args = ap.parse_args()
     manifest = load_manifest(args.roles)
     states = manifest["states"]

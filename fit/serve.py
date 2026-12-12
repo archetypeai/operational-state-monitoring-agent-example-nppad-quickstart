@@ -26,8 +26,8 @@ files that way and checks every answer against deliver.py's batch output for the
 Needs deliver.py's outputs in <out>/delivery/. Writes
 <out>/serving/serve_<N>files[_first<M>]_wpq<W>.csv (a row per window) and .json (the summary).
 
-    python serve.py --roles roles --out out
-    python serve.py --roles roles --out out --files warm_fast --max-windows 50 --windows-per-query 8
+    python fit/serve.py
+    python fit/serve.py --files LOCAC_037 --max-windows 50 --windows-per-query 8
 """
 import argparse
 import json
@@ -108,9 +108,9 @@ def main(argv=None):
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, stop)
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--roles", default="roles")
-    ap.add_argument("--out", default="out")
-    ap.add_argument("--name", default="osm", help="names the serving package")
+    ap.add_argument("--roles", default="data/roles")
+    ap.add_argument("--out", default="fit/out")
+    ap.add_argument("--name", default="nppad-osm", help="names the serving package")
     ap.add_argument("--files", nargs="+", metavar="NAME", help="delivery files whose name contains NAME (default: all)")
     ap.add_argument("--max-windows", type=int, help="replay only the first N windows of each file")
     ap.add_argument("--windows-per-query", type=int, default=1, help=f"1 = live, one window a query; up to {MAX_WPQ}")
@@ -121,7 +121,7 @@ def main(argv=None):
     states = manifest["states"]
     ts_path = os.path.join(args.out, "test_state.json")
     if not os.path.exists(ts_path):
-        sys.exit(f"no {ts_path}: run promote_and_test.py first")
+        sys.exit(f"no {ts_path}: run test.py first")
     test = json.load(open(ts_path))
     if not same_deployment(test):
         sys.exit(f"the blueprint in {ts_path} is on {test['endpoint']}, a different deployment from {root()}")

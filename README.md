@@ -22,15 +22,15 @@
 | 0 | download NPPAD's accident runs (~700 MB) | ~2 min |
 | 1a | convert runs: timestamps, labels, 30-min cap, merges, 12 channels, split by run | ~30 s |
 | 1b | resample onto an exact 10 s grid | ~10 s |
-| 1c–1f | check that the accident types can be told apart; rank channels; the SG side rule | ~2 min |
+| 1c–1d | check that the accident types can be told apart; the SG side rule | ~2 min |
 | 2 | build the files the platform receives | ~15 s |
 | 3 | check them against the platform's rules | ~20 s |
 | 4 | **Optimize:** train on the library, score 3 settings on validation | ~3 min |
 | 5 | **promote** the best setting, **test** it once with the Evals API | ~4 min |
 | 6 | **deliver:** package, batch deployment, a session over the delivery runs | ~4 min |
 | 7 | **score** the delivery against the held-back labels | seconds |
-| 9 | **library view** for the app: the library's embeddings, drawn in 2-D | ~6 min |
-| app | the served model, live, in the browser | |
+| 8 | **serve** it, one window per query, checked against Stage 6 (optional) | |
+| 9 | **watch it in a browser:** the library view, then the served model live | ~6 min, then live |
 
 Platform times are from production on 2026-12-11. They depend on the queue.
 
@@ -143,36 +143,6 @@ before merging.
 | test | 178 | 178 | 1,932 platform windows of 16 | `label` column |
 | delivery | 121 | 121 | 1,318 platform windows of 16 | none (held back in `delivery_labels/`) |
 
-## Results
-
-Validation is the 36-run search subset; test and delivery are pooled over every window of
-every run. Macro-F1, then F1 per state:
-
-| | macro-F1 | FLB | LLB | LOCA | LR | MD | RI | RW | SGTR | SLBIC | SLBOC |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| validation (k 15) | 0.795 | 0.85 | 1.00 | 0.96 | 0.77 | 0.67 | 0.68 | 0.62 | 0.93 | 0.75 | 0.73 |
-| **test** (once) | **0.756** | 0.75 | 0.92 | 0.95 | 0.66 | 0.67 | 0.59 | 0.62 | 0.88 | 0.79 | 0.71 |
-| **delivery** | **0.787** | 0.85 | 0.94 | 0.99 | 0.73 | 0.68 | 0.63 | 0.57 | 0.93 | 0.83 | 0.72 |
-
-- **Setting:** window 16 rows (160 s), step 16, k 15, cosine, uniform weights. k 5 scored
-  0.773 and k 31 0.770 on validation.
-- **Delivery:** 121 runs, 1,318 windows, none invalid.
-- **Where it misses:** the reactivity accidents. Rod insertion, rod withdrawal and moderator
-  dilution all start as a power change with little else moving, and are confused with each
-  other and with load rejection.
-- **Every window counts, including the first.** The first window of a run often comes before
-  the plant has visibly moved, so a per-run "final call" would score higher than these numbers.
-
-**Platform objects** (production, project `OSM NPPAD`):
-
-| what | id |
-|---|---|
-| Optimize | `opt_54qjcj7h088teby0mzvgrh1yae`, trial `otr_12edmc3c569j78s9r9jg8tkzzj` |
-| promoted blueprint | `nppad-osm-base-otr_12edmc3c569j78s9r9jg8tkzzj` (`blp_78xf8vp5pq8hn9vgdngren2gj8`) |
-| fitted kNN | `aar_20sbkc0yga93qvnkbk4efr3542` |
-| test eval | `evl_5a7meacebm9fet78bhmvqqz6q7` |
-| embeddings blueprint | `nppad-osm-base-otr_12edmc3c569j78s9r9jg8tkzzj-embeddings` (`blp_72mkdv5mx88rprm52kkk29y28d`) |
-
 ## Setup
 
 ```sh
@@ -183,14 +153,14 @@ pip install -r requirements.txt    # numpy, pandas, pyarrow, scipy
 cp .env.example .env               # then set ATAI_API_KEY (needed from Stage 4 on)
 ```
 
-## Skip Stages 0–3: the role files are in the repo
+### Shortcut: skip Stages 0–3
 
 `data/roles/` is committed: the files built by Stage 2 and checked by Stage 3 (14 MB, 610 files).
 With them you can go straight to [Stage 4](#stage-4-optimize), and the app's replayer
 reads its delivery runs from there.
 
 ```sh
-python prep/preflight_roles.py --roles data/roles    # to confirm: RESULT: PASS
+python prep/preflight_roles.py      # Stage 3, to confirm: RESULT: PASS
 ```
 
 | path | what it holds |
@@ -202,13 +172,14 @@ python prep/preflight_roles.py --roles data/roles    # to confirm: RESULT: PASS
 | `delivery/` | one file per run, **without** labels |
 | `delivery_labels/` | the delivery labels, row for row: held back from the model, used only to score Stage 7 |
 
-Without `--prepared`, the preflight skips the two checks that compare the files with
-`data/prepared/`, which only Stages 0–1 make. To rebuild them from NPPAD's raw
-runs, run Stages 0–3.
+Without `data/prepared/`, which only Stages 0–1 make, the preflight skips the two checks that
+compare the role files with it. To rebuild everything from NPPAD's raw runs, run Stages 0–3:
+they give these same files.
 
 ## The stages
 
-Everything runs from the project root.
+Every script runs from the repo root, takes this project's settings as its defaults, and is
+safe to rerun. `--help` lists each script's options.
 
 ### Stage 0: download
 
@@ -225,18 +196,15 @@ This makes a sparse clone of the NPPAD repo at commit `a8d54ed`, with two folder
 ### Stage 1: convert, prepare, check
 
 ```sh
-python prep/convert.py --max-minutes 30 --merge LOCAC=LOCA SGATR=SGTR SGBTR=SGTR \
-    --keep NSGA RM2 LWRB LVPZ NSGB TBLD RM3 HTR RM1 TKLV RM4 VOID   # 1a
-python prep/prepare.py --index data/recordings/recordings.csv --out data/prepared \
-    --hz 0.1 --max-gap-s 15 --min-rows 32 --workers 8                # 1b
-python prep/check_states.py --index data/recordings/recordings.csv --prepared data/prepared \
-    --window 16 --out data/reports/separability_w16_sgtr.json        # 1c
-python prep/check_severity.py --max-minutes 30 --merge LOCAC=LOCA    # 1d (optional)
-python prep/rank_channels.py --max 32                                # 1e (optional; needs 1a without --keep)
-python prep/check_sg_side.py                                         # 1f (optional)
+python prep/convert.py         # 1a: runs → data/recordings/, the roles assigned
+python prep/prepare.py         # 1b: an exact 10 s grid → data/prepared/
+python prep/check_states.py    # 1c: can the 12 channels tell the 10 states apart?
+python prep/check_sg_side.py   # 1d (optional): the SG A / B side rule
 ```
 
-- **1a** writes one parquet per run to `data/recordings/`.
+- **1a** writes one parquet per run to `data/recordings/`. Its defaults are this README's
+  choices: `--max-minutes 30`, `--merge LOCAC=LOCA SGATR=SGTR SGBTR=SGTR`, and `--keep` with
+  the 12 channels.
   - **Timestamps** are epoch ms, one day apart per run, so no two runs overlap.
   - **Labels:** `label` is the accident type, after the merges.
   - **Channels:** it keeps the 12 channels above.
@@ -245,24 +213,35 @@ python prep/check_sg_side.py                                         # 1f (optio
   - **Roles:** it writes `recordings.csv` with the roles, and `search_validation.txt`.
 - **1b** checks each run's 10 s grid and cuts it into segments wherever the grid breaks. NPPAD's
   grid is already exact. **Expect:** `1193 recordings, 212,855 rows`.
-- **1c** **Expect:** every state `ok`, balanced accuracy **0.96**. The lowest are RI 0.92 (mostly
-  RW) and LLB 0.94 (mostly LR).
-- **1d** breaks recall down by severity quartile and time into the run.
-- **1e** ranks channels by what each adds (run it on the 56-channel conversion).
-- **1f** reads the raw runs, so it can test SG channel pairs that aren't among the 12.
+- **1c** is a quick local kNN at window 16, leaving each run out in turn. **Expect:** every state
+  `ok`, balanced accuracy **0.96**. The lowest are RI 0.92 (mostly RW) and LLB 0.94 (mostly LR).
+  **Writes:** `data/reports/separability_w16_sgtr.json`.
+- **1d** reads the raw runs, so it can test SG channel pairs that aren't among the 12.
+  **Writes:** `data/reports/sg_side_rule.txt`.
+
+**How the choices were made** (optional, and they change `data/recordings/`: rerun 1a–1b
+after them):
+
+```sh
+python prep/convert.py --max-minutes 0 --merge --keep all && python prep/prepare.py
+python prep/check_severity.py --merge LOCAC=LOCA     # whole runs: recall by severity and time into the run
+python prep/convert.py --keep all --merge LOCAC=LOCA && python prep/prepare.py
+python prep/rank_channels.py                         # 30 min, 11 states, 56 channels: added one at a time
+```
+
 
 ### Stage 2: build the role files
 
 ```sh
-python prep/build_roles.py --index data/recordings/recordings.csv --prepared data/prepared \
-    --out data/roles --window 32 --per-state 100 \
-    --search-validation $(cat data/recordings/search_validation.txt)
+python prep/build_roles.py     # → data/roles/
 ```
 
 - **Normalisation:** z-scored with the library runs' statistics only.
 - **Library:** 100 windows of 32 rows per state, spread across the library runs as continuous
   pieces with real timestamps.
 - **The platform window** (chosen in Optimize) should divide 32: so 16 or 32.
+- **Search subset:** the 36 validation runs in `data/recordings/search_validation.txt`, 3 per
+  NPPAD type, are the ones Optimize scores.
 
 **Expect:** 10 library files of 100 windows; `validation 178 files … 887 windows`,
 `test 178 … 882`, `delivery 121 … 602` (in windows of 32 rows).
@@ -270,8 +249,7 @@ python prep/build_roles.py --index data/recordings/recordings.csv --prepared dat
 ### Stage 3: preflight
 
 ```sh
-python prep/preflight_roles.py --roles data/roles --prepared data/prepared \
-    --index data/recordings/recordings.csv
+python prep/preflight_roles.py
 ```
 
 **Expect:** every check `PASS`, `config size ~29 KiB for 46 examples`, then
@@ -285,22 +263,22 @@ exported in your shell wins**. If your shell has another deployment's key, prefi
 command with `env -u ATAI_API_KEY -u ATAI_API_ENDPOINT`, or `unset` both. Every script
 prints, on its first line, where the endpoint and key came from.
 
-Every stage takes the same three arguments, so set them once:
+Run them from the project root. Their defaults are this project's:
 
-```sh
-A="--roles data/roles --out fit/out --name nppad-osm"
-```
+| option | default | what it is |
+|---|---|---|
+| `--roles` | `data/roles` | the role files |
+| `--out` | `fit/out` | results, ids, the upload cache and logs |
+| `--name` | `nppad-osm` | prefixes every platform object the stages make (blueprints, packages) |
 
-`--name` prefixes every platform object the stages make (blueprints, packages), so they're easy
-to find and clean up. Use your own.
+Pass your own `--name` if several people work in one organization, so each person's objects are
+easy to find and clean up. Pass the same name to every stage.
 
 ### Stage 4: Optimize
 
 ```sh
-python fit/optimize.py $A --project "OSM NPPAD" --windows 16 --steps 16 \
-    --k 5 15 31 --metrics cosine --weights uniform --dry-run       # the plan; no uploads, no jobs
-python fit/optimize.py $A --project "OSM NPPAD" --windows 16 --steps 16 \
-    --k 5 15 31 --metrics cosine --weights uniform --background    # log fit/out/optimize.log
+python fit/optimize.py --dry-run          # the plan; no uploads, no jobs
+python fit/optimize.py --background       # log fit/out/optimize.log
 ```
 
 1. **Project:** it creates the project `OSM NPPAD` (or reuses yours of that name). It copies
@@ -316,8 +294,8 @@ python fit/optimize.py $A --project "OSM NPPAD" --windows 16 --steps 16 \
    - **Training:** each library file is a training example, labelled by its state.
    - **Scoring:** each validation file is scored on its `label` column, each window by its last
      row.
-4. **Search space:** window 16 rows (160 s), step 16, cosine, uniform, with **k = 5, 15
-   and 31**. The platform embeds every window with Omega 1.5, fits a kNN on the library and
+4. **Search space** (the defaults): window 16 rows (160 s), step 16, cosine, uniform, with
+   **k = 5, 15 and 31**. The platform embeds every window with Omega 1.5, fits a kNN on the library and
    reports macro-F1 on validation for each.
 
 **Why these settings:**
@@ -343,7 +321,7 @@ space (every point)`, then a ranking by macro-F1. Ours took 3 minutes:
 ### Stage 5: promote, then test once
 
 ```sh
-python fit/promote_and_test.py $A --background          # log fit/out/test.log
+python fit/test.py --background         # log fit/out/test.log
 ```
 
 1. **Promote** the best trial from Stage 4 to a blueprint in the project, under the
@@ -370,7 +348,7 @@ instead of testing again.
 ### Stage 6: deliver the held-back runs
 
 ```sh
-python fit/deliver.py $A --background                   # log fit/out/deliver.log
+python fit/deliver.py --background      # log fit/out/deliver.log
 ```
 
 1. **Package** Stage 5's blueprint, unchanged (`POST /api/agents/packages`, target
@@ -407,7 +385,7 @@ the sessions without starting new ones.
 ### Stage 7: score the delivery
 
 ```sh
-python fit/score.py --roles data/roles --out fit/out
+python fit/score_delivery.py
 ```
 
 - **Pairing:** each prediction is paired with the held-back label at its window's last row
@@ -436,9 +414,9 @@ are the same in both: RI, RW, MD and LR.
 ### Stage 8: serve it, one window per query (optional)
 
 ```sh
-python fit/serve.py --roles data/roles --out fit/out                       # every delivery run, every window
-python fit/serve.py --roles data/roles --out fit/out --files LOCAC_037     # one run (11 windows)
-python fit/serve.py --roles data/roles --out fit/out --windows-per-query 4 # several windows a query
+python fit/serve.py                              # every delivery run, every window
+python fit/serve.py --files LOCAC_037            # one run (11 windows)
+python fit/serve.py --windows-per-query 4        # several windows a query
 ```
 
 Stage 6 delivers in batch: upload the files, run a session, and download the outputs when it's
@@ -474,7 +452,7 @@ summary).
 ### Stage 9: watch it in a browser
 
 ```sh
-python fit/library_embeddings.py $A --view-dir app-serving/static   # after each Stage 5: the embeddings blueprint and the library view
+python fit/library_embeddings.py                 # after each Stage 5: the embeddings blueprint and the library view
 cd app-serving && npm install && npm run dev                        # http://localhost:5183; npm run stop to end
 ```
 
@@ -519,8 +497,8 @@ architecture, the settings and the ports.
 ### Cleanup
 
 ```sh
-python fit/cleanup.py --out fit/out          # what would be deleted, and what stays
-python fit/cleanup.py --out fit/out --yes    # delete it
+python fit/cleanup.py            # what would be deleted, and what stays
+python fit/cleanup.py --yes      # delete it
 ```
 
 It deletes the sessions, deployments and packages left on the platform, starting from the ids
@@ -548,6 +526,36 @@ curl -s "${ATAI_API_ENDPOINT%/api}/api/agents/deployments?status=ready&limit=100
   | jq -c '.data[] | select(.kind=="serving") | {id, package_id, project_id, created_at}'
 ```
 
+## Results
+
+Validation is the 36-run search subset; test and delivery are pooled over every window of
+every run. Macro-F1, then F1 per state:
+
+| | macro-F1 | FLB | LLB | LOCA | LR | MD | RI | RW | SGTR | SLBIC | SLBOC |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| validation (k 15) | 0.795 | 0.85 | 1.00 | 0.96 | 0.77 | 0.67 | 0.68 | 0.62 | 0.93 | 0.75 | 0.73 |
+| **test** (once) | **0.756** | 0.75 | 0.92 | 0.95 | 0.66 | 0.67 | 0.59 | 0.62 | 0.88 | 0.79 | 0.71 |
+| **delivery** | **0.787** | 0.85 | 0.94 | 0.99 | 0.73 | 0.68 | 0.63 | 0.57 | 0.93 | 0.83 | 0.72 |
+
+- **Setting:** window 16 rows (160 s), step 16, k 15, cosine, uniform weights. k 5 scored
+  0.773 and k 31 0.770 on validation.
+- **Delivery:** 121 runs, 1,318 windows, none invalid.
+- **Where it misses:** the reactivity accidents. Rod insertion, rod withdrawal and moderator
+  dilution all start as a power change with little else moving, and are confused with each
+  other and with load rejection.
+- **Every window counts, including the first.** The first window of a run often comes before
+  the plant has visibly moved, so a per-run "final call" would score higher than these numbers.
+
+**Platform objects** (production, project `OSM NPPAD`):
+
+| what | id |
+|---|---|
+| Optimize | `opt_54qjcj7h088teby0mzvgrh1yae`, trial `otr_12edmc3c569j78s9r9jg8tkzzj` |
+| promoted blueprint | `nppad-osm-base-otr_12edmc3c569j78s9r9jg8tkzzj` (`blp_78xf8vp5pq8hn9vgdngren2gj8`) |
+| fitted kNN | `aar_20sbkc0yga93qvnkbk4efr3542` |
+| test eval | `evl_5a7meacebm9fet78bhmvqqz6q7` |
+| embeddings blueprint | `nppad-osm-base-otr_12edmc3c569j78s9r9jg8tkzzj-embeddings` (`blp_72mkdv5mx88rprm52kkk29y28d`) |
+
 ## Caveats
 
 - **Simulated data.** It's one simulator's model of one PWR design. Real plant data will have
@@ -558,6 +566,36 @@ curl -s "${ATAI_API_ENDPOINT%/api}/api/agents/deployments?status=ready&limit=100
   neither is a "new plant" number.
 - **The SG side is a rule, not the model.** It needs the run's first row, which a live system
   has only if it knows when the accident started (a trip or an alarm would mark it).
+
+## Repo layout
+
+| path | what it is |
+|---|---|
+| `requirements.txt`, `.env.example` | setup: a Python environment; the key and endpoint |
+| `prep/download.py` | Stage 0: a sparse clone of NPPAD at a fixed commit |
+| `prep/convert.py`, `prep/prepare.py` | Stage 1: runs → recordings with roles; an exact 10 s grid |
+| `prep/check_states.py`, `prep/check_sg_side.py` | Stage 1: separability; the SG A / B side rule |
+| `prep/check_severity.py`, `prep/rank_channels.py` | how the 30-minute cap, the merges and the 12 channels were chosen |
+| `prep/build_roles.py`, `prep/preflight_roles.py`, `prep/osm_common.py` | Stages 2 and 3 |
+| `fit/atai_http.py`, `fit/common.py`, `fit/background.py` | stdlib platform helpers, the manifest, `--background` |
+| `fit/optimize.py` | Stage 4 |
+| `fit/test.py` | Stage 5: promote, then test once |
+| `fit/deliver.py` | Stage 6 |
+| `fit/score_delivery.py` | Stage 7 |
+| `fit/serve.py` | Stage 8 |
+| `fit/library_embeddings.py`, `app-serving/` | Stage 9: the embeddings blueprint and the library view; the live app ([README](app-serving/README.md)) |
+| `fit/cleanup.py` | delete the sessions, deployments and packages Stages 6, 8 and 9 left on the platform |
+| `data/roles/` | Stage 2's output: the role files Stages 3–9 read, and the held-back delivery labels |
+| `data/reports/` | the checks behind every choice: separability, severity, channel ranking, the SG rule, preflight |
+| `data/LICENSE-NPPAD.txt` | NPPAD's licence, for the data in `data/` |
+
+`data/raw/`, `data/recordings/`, `data/prepared/` and `fit/out/` are rebuilt by the stages and not
+committed.
+
+## Licence
+
+The code is under the [Apache License 2.0](LICENSE). The NPPAD data, and the files derived from it
+in `data/`, stay under NPPAD's MIT licence: see [Data attribution](#data-attribution).
 
 ## Data attribution
 

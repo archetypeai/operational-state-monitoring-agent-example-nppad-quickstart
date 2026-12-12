@@ -30,6 +30,9 @@ DROP = {
     # ratios that repeat the loop flows WRCA / WRCB
     "redundant": ["RRCA", "RRCB", "RRCO"],
 }
+# The 12 channels kept (data/reports/channel_ranking.txt) and the merges, as in the README.
+KEEP = ["NSGA", "RM2", "LWRB", "LVPZ", "NSGB", "TBLD", "RM3", "HTR", "RM1", "TKLV", "RM4", "VOID"]
+MERGE = ["LOCAC=LOCA", "SGATR=SGTR", "SGBTR=SGTR"]
 FRACTIONS = {"library": 0.6, "validation": 0.15, "test": 0.15, "delivery": 0.10}
 
 
@@ -38,13 +41,18 @@ def main():
     ap.add_argument("--src", default="data/raw/nppad-repo/Operation_csv_data")
     ap.add_argument("--out", default="data/recordings")
     ap.add_argument("--seed", type=int, default=20261211)
-    ap.add_argument("--max-minutes", type=float, help="keep only the first N minutes of each run")
+    ap.add_argument("--max-minutes", type=float, default=30, help="keep only the first N minutes of each run (0: all)")
     ap.add_argument("--search-per-type", type=int, default=3,
                     help="validation runs per source type scored during the Optimize search")
-    ap.add_argument("--keep", nargs="+", metavar="CHANNEL",
-                    help="keep only these channels (e.g. the top of data/reports/channel_ranking.json)")
-    ap.add_argument("--merge", nargs="*", default=[], metavar="FROM=TO", help="relabel a state, e.g. LOCAC=LOCA")
+    ap.add_argument("--keep", nargs="+", metavar="CHANNEL", default=KEEP,
+                    help="keep only these channels (default: the 12 of the README; 'all': the 56 instrumented)")
+    ap.add_argument("--merge", nargs="*", default=MERGE, metavar="FROM=TO",
+                    help="relabel a state (default: LOCAC=LOCA SGATR=SGTR SGBTR=SGTR; none: no arguments)")
     a = ap.parse_args()
+    if a.keep == ["all"]:
+        a.keep = None
+    if not a.max_minutes:
+        a.max_minutes = None
     os.makedirs(a.out, exist_ok=True)
 
     runs = []
