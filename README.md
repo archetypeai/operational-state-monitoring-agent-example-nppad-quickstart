@@ -186,7 +186,7 @@ cp .env.example .env               # then set ATAI_API_KEY (needed from Stage 4 
 ## Skip Stages 0–3: the role files are in the repo
 
 `data/roles/` is committed: the files built by Stage 2 and checked by Stage 3 (14 MB, 610 files).
-With them you can go straight to [Stage 4](#stages-49-on-the-platform), and the app's replayer
+With them you can go straight to [Stage 4](#stage-4-optimize), and the app's replayer
 reads its delivery runs from there.
 
 ```sh
@@ -277,48 +277,276 @@ python prep/preflight_roles.py --roles data/roles --prepared data/prepared \
 **Expect:** every check `PASS`, `config size ~29 KiB for 46 examples`, then
 `RESULT: PASS, ready for the OSM agent skill (Path 2)`.
 
-### Stages 4–9: on the platform
+### Before Stage 4: the platform scripts
 
 `fit/` holds the OSM skill's Path 2 lifecycle scripts, which read `data/roles/manifest.json`
 directly. They take `ATAI_API_KEY` and `ATAI_API_ENDPOINT` from `.env`, but **a variable
 exported in your shell wins**. If your shell has another deployment's key, prefix every
-command with `env -u ATAI_API_KEY -u ATAI_API_ENDPOINT`, or `unset` both.
+command with `env -u ATAI_API_KEY -u ATAI_API_ENDPOINT`, or `unset` both. Every script
+prints, on its first line, where the endpoint and key came from.
+
+Every stage takes the same three arguments, so set them once:
 
 ```sh
 A="--roles data/roles --out fit/out --name nppad-osm"
-python fit/optimize.py $A --project "OSM NPPAD" --windows 16 --steps 16 \
-    --k 5 15 31 --metrics cosine --weights uniform --background     # 4: tail -f fit/out/optimize.log
-python fit/promote_and_test.py $A --background                     # 5: promote best, test once
-python fit/deliver.py $A --background                              # 6: package → batch → session
-python fit/score.py --roles data/roles --out fit/out               # 7: score the delivery
-python fit/serve.py --roles data/roles --out fit/out               # 8: optional, a window per query
-python fit/library_embeddings.py $A --view-dir app-serving/static  # 9: the app's library view
-python fit/cleanup.py --out fit/out                                # dry run; --yes to delete
 ```
 
-**Changes from the skill's scripts:**
-- **`deliver.py` end-of-output check.** A run's last 1–15 rows never fill a 16-row window, so
-  a run's last prediction can end up to one window before the run's last row. The skill's
-  check waited for rows that never come and flagged 6 complete outputs as incomplete. It now
-  allows one window span plus a minute, as the skill's Path 1 runner already does.
-- **`library_embeddings.py` embeddings blueprint.** A package has no values, so the app needs
-  a blueprint with `output_embeddings: true`.
-  - **Registration:** the script registers the promoted blueprint's document as a **custom
-    blueprint** in the project (`POST /agents/blueprints`), with that value switched on. It
-    keeps the same fitted kNN.
-  - **Why not a copy:** copying the blueprint with that value as an override is refused,
-    because the fitted model depends on the blueprint's values.
-  - **Fallback:** the skill's 1-trial optimization runs only if registration is refused, or
-    with `--refit`.
+`--name` prefixes every platform object the stages make (blueprints, packages), so they're easy
+to find and clean up. Use your own.
 
-### The app
+### Stage 4: Optimize
 
 ```sh
-cd app-serving && npm install && npm run dev     # http://localhost:5183; npm run stop to end
+python fit/optimize.py $A --project "OSM NPPAD" --windows 16 --steps 16 \
+    --k 5 15 31 --metrics cosine --weights uniform --dry-run       # the plan; no uploads, no jobs
+python fit/optimize.py $A --project "OSM NPPAD" --windows 16 --steps 16 \
+    --k 5 15 31 --metrics cosine --weights uniform --background    # log fit/out/optimize.log
 ```
 
-It needs Stage 5 (`fit/out/test_state.json`) and Stage 9 (the library view) on the deployment
-in `.env`, and mosquitto. See [`app-serving/README.md`](app-serving/README.md).
+1. **Project:** it creates the project `OSM NPPAD` (or reuses yours of that name). It copies
+   the canonical `osm` blueprint into it as `nppad-osm-base` (`POST /api/projects`,
+   `POST /api/agents/blueprints/osm/copy`). An optimization lands in its blueprint's project,
+   and so does everything made from it. **Writes:** `fit/out/project_state.json`.
+2. **Upload:** it uploads the 10 library files and the 36 search-validation files once
+   (4 MB). The ids are cached in `fit/out/uploads.json`.
+3. **Optimize:** it creates an optimization on that copy.
+   - **Pinned values:** the 12 channels as `data_columns`, the `timestamp_column`, and the 10
+     `states`. A package can't add values later, and Stage 8's serving source reads them from
+     the blueprint.
+   - **Training:** each library file is a training example, labelled by its state.
+   - **Scoring:** each validation file is scored on its `label` column, each window by its last
+     row.
+4. **Search space:** window 16 rows (160 s), step 16, cosine, uniform, with **k = 5, 15
+   and 31**. The platform embeds every window with Omega 1.5, fits a kNN on the library and
+   reports macro-F1 on validation for each.
+
+**Why these settings:**
+- **Window:** 16 rows scored higher than 32 on every earlier run (on 56 channels: 0.63 against
+  0.57), and it gives a call every 160 s rather than every 320 s.
+- **Metric and weights:** `l1` and distance weights did not beat cosine and uniform on the
+  12 channels.
+
+Try others with `--k`, `--windows`, `--steps`, `--metrics`, `--weights`. A window must
+divide the library's 32.
+
+**Expect:** `10 library files (FLB, …, SLBOC), 36 validation files; 3 trial(s) of a 3-point
+space (every point)`, then a ranking by macro-F1. Ours took 3 minutes:
+
+```
+  #1   w=16    step=16    k=15  cosine uniform  completed macro-F1 0.7947  FLB 0.85  LLB 1.00  LOCA 0.96  LR 0.77  MD 0.67  RI 0.68  RW 0.62  SGTR 0.93  SLBIC 0.75  SLBOC 0.73  windows 391
+  #3   w=16    step=16    k=5   cosine uniform  completed macro-F1 0.7733  FLB 0.80  LLB 1.00  LOCA 0.91  LR 0.67  MD 0.68  RI 0.70  RW 0.64  SGTR 0.93  SLBIC 0.75  SLBOC 0.65  windows 391
+  #2   w=16    step=16    k=31  cosine uniform  completed macro-F1 0.7701  FLB 0.88  LLB 1.00  LOCA 0.98  LR 0.75  MD 0.61  RI 0.65  RW 0.63  SGTR 0.93  SLBIC 0.69  SLBOC 0.58  windows 391
+```
+
+**Writes:** `fit/out/optimize_<optimization id>.json`.
+
+### Stage 5: promote, then test once
+
+```sh
+python fit/promote_and_test.py $A --background          # log fit/out/test.log
+```
+
+1. **Promote** the best trial from Stage 4 to a blueprint in the project, under the
+   platform's key, `nppad-osm-base-otr_<trial>`. The trial's id makes the key unique per run.
+   The trial's setting and fitted kNN become a reusable model.
+   - `--trial otr_…` picks another trial.
+   - `--blueprint-key` chooses the key, which needs the admin role.
+2. **Upload** the 178 test runs.
+3. **Evaluate** them **once** with the Evals API, which scores the blueprint on runs it has
+   never seen. Ours took 3 minutes.
+
+**Expect** (ours):
+
+```
+test, 178 files: macro-F1 0.7558  FLB 0.75  LLB 0.92  LOCA 0.95  LR 0.66  MD 0.67  RI 0.59  RW 0.62  SGTR 0.88  SLBIC 0.79  SLBOC 0.71  windows 1,932
+```
+
+This is the one-shot test. Once you've seen its number, the setting is frozen: going back to
+tune it would make the test number optimistic.
+
+**Writes:** `fit/out/test.json`, and `fit/out/test_state.json` with the ids. A rerun resumes
+instead of testing again.
+
+### Stage 6: deliver the held-back runs
+
+```sh
+python fit/deliver.py $A --background                   # log fit/out/deliver.log
+```
+
+1. **Package** Stage 5's blueprint, unchanged (`POST /api/agents/packages`, target
+   `platform`). The encoder and the fitted kNN are resolved once, so every run of it is the
+   same. A package carries no values.
+2. **Deploy** it as `batch` (`POST /api/agents/deployments`), ready at once.
+3. **Upload** the 121 delivery runs, which have no labels.
+4. **Run** a session over the files (`POST /api/agents/sessions`, the files as source
+   connectors). It writes one output per file. Each window gets its `predicted_state`, its
+   `finish_timestamp`, an `invalid` flag and a probability per state.
+5. **Download** the outputs (`/api/agents/sessions/{id}/results`). Outputs don't name their
+   inputs, so the script matches each output row to its run by timestamp.
+
+**Expect:** `package pkg_… from nppad-osm-base-otr_…, batch deployment dpl_…`, one session
+over 121 files, then:
+
+```
+121 of 121 files have predictions: 1,318 windows (0 invalid); 0 rows matched no file; incomplete outputs: none -> fit/out/delivery/
+```
+
+Ours took about 4 minutes, 3.5 of them in the session.
+
+**About the end-of-output check:** a session can report `completed` before its last output is
+fully written, so the script waits until each run's predictions reach that run's last row.
+- **The problem:** a run's last 1–15 rows never fill a 16-row window, so its last prediction
+  can end up to a window before the run does. The skill's check waited for rows that never
+  come.
+- **The change here:** the check allows one window span plus a minute (`fit/deliver.py`), as
+  the skill's Path 1 runner does.
+
+**Writes:** `fit/out/delivery/<run>.csv` and `fit/out/delivery/runs.json`. `--resume` collects
+the sessions without starting new ones.
+
+### Stage 7: score the delivery
+
+```sh
+python fit/score.py --roles data/roles --out fit/out
+```
+
+- **Pairing:** each prediction is paired with the held-back label at its window's last row
+  (`data/roles/delivery_labels/`).
+- **Left out and counted:** windows the platform marked invalid.
+- **Reported:** macro-F1 and F1 per state, pooled over every window and per run, next to
+  Stage 5's test number.
+- **Reading the per-run lines:** each run is one accident, so a run's macro-F1 over the ten
+  states is at most 0.1. Read its own state's F1 instead.
+
+**Expect** (ours):
+
+```
+delivery: 121 recordings, 121 files, 1,318 windows scored; left out {'invalid': 0, 'no label at finish time': 0}
+  all                                      macro-F1 0.7865  FLB 0.85  LLB 0.94  LOCA 0.99  LR 0.73  MD 0.68  RI 0.63  RW 0.57  SGTR 0.93  SLBIC 0.83  SLBOC 0.72  windows 1,318
+  ...
+next to the test: macro-F1 0.7558
+```
+
+The delivery scores a little above the test. Both are other severities of the same accidents
+on the same plant, so the difference is mostly which runs fell in which set. The weak states
+are the same in both: RI, RW, MD and LR.
+
+**Writes:** `fit/out/delivery/scores.json`.
+
+### Stage 8: serve it, one window per query (optional)
+
+```sh
+python fit/serve.py --roles data/roles --out fit/out                       # every delivery run, every window
+python fit/serve.py --roles data/roles --out fit/out --files LOCAC_037     # one run (11 windows)
+python fit/serve.py --roles data/roles --out fit/out --windows-per-query 4 # several windows a query
+```
+
+Stage 6 delivers in batch: upload the files, run a session, and download the outputs when it's
+done. **Agent serving** keeps an agent loaded and answers a window in one round trip, with no
+upload, queue or polling. That is how a plant computer would ask every 160 s about the latest
+16 rows.
+
+1. **Package:** Stage 5's blueprint as it is. Its serving source reads `data_columns` and
+   `timestamp_column` from the values pinned at Stage 4. Batch reads them from the CSV header,
+   and a served query has none.
+2. **A serving deployment and a session on it:**
+   - **Deployment:** `POST /api/agents/deployments` with `kind: "serving"` places the agent on a
+     worker and loads it, in seconds.
+   - **Session:** `POST /api/agents/sessions` opens a session on it. Once the session is
+     `running`, it answers over `POST /api/agents/sessions/{id}/query`.
+3. **Each delivery run replayed a window at a time.** Each query carries one window: 16 rows of
+   the 12 channels, one list per channel. A served agent keeps nothing between queries, so a
+   query must hold the whole window.
+4. **Every answer against Stage 6:** `predicted_state` and the ten probabilities (to within
+   10⁻⁴), and the macro-F1 against the held-back labels, served and batch. It exits 1 if more
+   than 0.1% of the states differ.
+5. **Cleanup:** the session, deployment and package are deleted however the replay ends
+   (Ctrl-C, SIGTERM and SIGHUP included). Their ids stay in `fit/out/serve_state.json` until
+   then.
+
+We didn't run this stage for the numbers above. The app (Stage 9) runs the same serving path,
+with embeddings on: on one full delivery run (LOCA, cold leg, 11 windows) every served state
+and probability matched Stage 6 exactly, at about 200 ms a window.
+
+**Writes:** `fit/out/serving/serve_<N>files_wpq<W>.csv` (a row per window) and `.json` (the
+summary).
+
+### Stage 9: watch it in a browser
+
+```sh
+python fit/library_embeddings.py $A --view-dir app-serving/static   # after each Stage 5: the embeddings blueprint and the library view
+cd app-serving && npm install && npm run dev                        # http://localhost:5183; npm run stop to end
+```
+
+[`app-serving/`](app-serving/README.md) replays the delivery runs through a serving session on
+the Stage 5 model. It shows the plant, the twelve instruments, the accident the agent calls
+each 160 s, the ten probabilities, a timeline, the embedding space and a log of state changes.
+The truth stays hidden until each run ends.
+
+- **An embeddings blueprint.** The app's embedding trail and the library view need each
+  window's embeddings.
+  - **Why:** an agent returns embeddings only when its blueprint has
+    `output_embeddings: true`. Stage 5's has it off, and a package has no values to switch it
+    on.
+  - **How:** `fit/library_embeddings.py` registers a **custom blueprint** in the project
+    (`POST /api/agents/blueprints`, key `<Stage 5 key>-embeddings`). Its document is Stage 5's,
+    with that value on, and it keeps the same fitted kNN.
+  - **Why not a copy:** copying the blueprint with the value as an override is refused, because
+    the fitted model depends on the values.
+  - **Fallback:** the skill's 1-trial optimization runs if registration is refused, or with
+    `--refit`.
+- **The library view.** The model is a registry artifact, so the library it compares windows
+  with can't be read back.
+  - **What the script does:** it runs the 10 library files through the embeddings blueprint in
+    batch (a package, one batch deployment, a session per file). It writes their 2,000 windows,
+    on the two directions that best separate the ten states, to
+    `app-serving/static/library-view.{json,bin}`.
+  - **Resuming:** ids go to `fit/out/library_state.json`, so a rerun resumes.
+  - **Already in the repo:** the view from this README's model. The bridge still needs your own
+    embeddings blueprint for the live trail, so run the script once after each Stage 5.
+- **The app** serves the embeddings blueprint from a serving deployment while it runs. If there
+  is none for the current Stage 5 blueprint, it serves Stage 5's without the live trail.
+  - **Stopping:** Ctrl-C or `npm run stop` deletes its session, deployment and package.
+  - **Ids:** they sit in `fit/out/app_serving_state.json` until then.
+
+**Expect** from the library run: `library: 2,000 windows (FLB 200, …, SLBOC 200), window 16,
+step 16` and `2 discriminant axes: 72% of the windows nearest their own state's centre`. Ours
+took 6 minutes.
+
+Needs Node 20+ and mosquitto (`brew install mosquitto`). The app's README has the
+architecture, the settings and the ports.
+
+### Cleanup
+
+```sh
+python fit/cleanup.py --out fit/out          # what would be deleted, and what stays
+python fit/cleanup.py --out fit/out --yes    # delete it
+```
+
+It deletes the sessions, deployments and packages left on the platform, starting from the ids
+the stages recorded in `fit/out/`:
+- **Stage 6's delivery:** its outputs are already in `fit/out/delivery/`.
+- **Stage 8's:** if `fit/serve.py` was killed before it could clean up.
+- **Stage 9's:** the library runs, and the app's if its bridge was killed the same way.
+
+For each package it lists the deployments and their sessions, so ones a stage never recorded
+are found too. Sessions go first, then deployments, then packages, since each holds the next.
+A serving deployment holds a serving worker until it is stopped.
+
+**What stays:**
+- the project and its copy of `osm`;
+- the promoted blueprints (Stage 5's and the embeddings one);
+- the optimizations and the eval.
+
+After a cleanup, `fit/deliver.py --resume` can't collect again.
+
+To see whether any serving deployment of yours is still up, holding a worker:
+
+```sh
+set -a; source .env; set +a
+curl -s "${ATAI_API_ENDPOINT%/api}/api/agents/deployments?status=ready&limit=100" -H "Authorization: Bearer $ATAI_API_KEY" \
+  | jq -c '.data[] | select(.kind=="serving") | {id, package_id, project_id, created_at}'
+```
 
 ## Caveats
 
