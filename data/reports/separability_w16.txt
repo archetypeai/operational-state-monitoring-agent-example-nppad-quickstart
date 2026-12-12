@@ -1,0 +1,13 @@
+leave-one-recording-out over 894 recordings, window 16, kNN k=15, classes balanced; chance = 0.09
+  ok    FLB              recall 0.94  (815 windows)  → mostly SLBIC (6%)
+  ok    LLB              recall 0.93  (836 windows)  → mostly LR (5%)
+  ok    LOCA             recall 0.99  (1,650 windows)  → mostly SLBIC (1%)
+  ok    LR               recall 0.95  (814 windows)  → mostly MD (3%)
+  ok    MD               recall 1.00  (825 windows)
+  ok    RI               recall 0.91  (621 windows)  → mostly RW (6%)
+  ok    RW               recall 0.97  (774 windows)  → mostly RI (3%)
+  ok    SGATR            recall 0.82  (825 windows)  → mostly SGBTR (17%)
+  ok    SGBTR            recall 0.83  (902 windows)  → mostly SGATR (16%)
+  ok    SLBIC            recall 0.95  (835 windows)  → mostly FLB (4%)
+  ok    SLBOC            recall 0.97  (825 windows)  → mostly MD (3%)
+balanced accuracy 0.93

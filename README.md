@@ -1,0 +1,317 @@
+# Operational State Monitoring on a nuclear power plant (NPPAD)
+
+## TL;DR
+
+- **What:** an agent that labels each 160 s window of a pressurized water reactor's plant data
+  with the **accident in progress**, one of 10 types.
+  - **Input:** 12 control-room channels at 0.1 Hz.
+  - **Model:** frozen Omega 1.5 embeddings and the platform's kNN.
+- **Data:** [NPPAD](#data-attribution) (MIT), simulated with PCTRAN. 1,193 accident runs,
+  each starting from 100% power with the accident at t = 0, at a range of severities.
+- **Scope:** diagnosis within the **first 30 minutes** of an accident.
+- **Result:** macro-F1 **0.756** on the test runs and **0.787** on the delivery runs. LOCA, SGTR
+  and LLB score above 0.9; the reactivity accidents (RI, RW, MD) score lowest, 0.57–0.68.
+- **App:** [`app-serving/`](app-serving/README.md) replays the delivery runs through a serving
+  session and shows the agent's call window by window. The truth is hidden until each run ends.
+- **Layout:** follows the
+  [LARCO quickstart](https://github.com/archetypeai/operational-state-monitoring-agent-example-larco-quickstart):
+  `prep/` for Stages 0–3, `fit/` for the platform stages, `app-serving/` for the live app.
+
+| stage | what happens | time |
+|---|---|---|
+| 0 | download NPPAD's accident runs (~700 MB) | ~2 min |
+| 1a | convert runs: timestamps, labels, 30-min cap, merges, 12 channels, split by run | ~30 s |
+| 1b | resample onto an exact 10 s grid | ~10 s |
+| 1c–1f | check that the accident types can be told apart; rank channels; the SG side rule | ~2 min |
+| 2 | build the files the platform receives | ~15 s |
+| 3 | check them against the platform's rules | ~20 s |
+| 4 | **Optimize:** train on the library, score 3 settings on validation | ~3 min |
+| 5 | **promote** the best setting, **test** it once with the Evals API | ~4 min |
+| 6 | **deliver:** package, batch deployment, a session over the delivery runs | ~4 min |
+| 7 | **score** the delivery against the held-back labels | seconds |
+| 9 | **library view** for the app: the library's embeddings, drawn in 2-D | ~6 min |
+| app | the served model, live, in the browser | |
+
+Platform times are from production on 2026-12-11. They depend on the queue.
+
+## The scenario
+
+- **A plant operator needs to know which accident is in progress** as early as possible, from
+  the instruments they already have.
+- **We report how the agent does on runs it has never seen** (the test). These are different
+  severities of the same accident types.
+- **We then run it over a held-back set** (the delivery) with its labels hidden, and score it
+  afterwards.
+
+### The states
+
+| state | accident | runs |
+|---|---|---|
+| `FLB` | feedwater line break | 100 |
+| `LLB` | letdown line break in the auxiliary building | 101 |
+| `LOCA` | loss of coolant, **hot or cold leg** (merged, see below) | 200 |
+| `LR` | load rejection | 99 |
+| `MD` | moderator dilution | 100 |
+| `RI` | rod insertion | 82 |
+| `RW` | rod withdrawal | 100 |
+| `SGTR` | steam generator tube rupture, **A or B** (merged, see below) | 210 |
+| `SLBIC` | steam line break inside containment | 101 |
+| `SLBOC` | steam line break outside containment | 100 |
+
+**Left out:**
+- **One-run scenarios** (ATWS, LACP, LOF, SP, TT, normal operation). A single run can't be
+  split into training, validation, test and delivery.
+- **18 large rod insertions** (`RI_-100` … `RI_-83`). Each is only 11 rows long, shorter than
+  one window.
+
+### Three choices made from the separability checks
+
+As-is, a local kNN on held-out runs scored **0.80** balanced accuracy
+(`data/reports/separability_uncapped_w32.json`). The misses had two causes
+(`data/reports/severity_uncapped.txt`):
+
+1. **The plant settles.** MD, LLB and LR stop changing 20–35 min in, then sit flat for another
+   hour, and flat windows look alike. MD scored 1.00 in its first 15 min but 0.27 after.
+   **→ Keep the first 30 minutes of every run.**
+2. **Hot- and cold-leg LOCA look alike** (~50/50 confusion at every severity and time).
+   The plant variables don't show where the break is. **→ Merge them into `LOCA`.**
+
+A third choice came after the first Optimize:
+
+3. **The model can't tell SG A from SG B tube rupture.** With 11 states, SGATR and SGBTR scored
+   0.56 and 0.54 on validation, almost all of their misses going to each other. That was the
+   largest loss. **→ Merge them into `SGTR`, and name the side with a rule.**
+
+**The side rule** (`prep/check_sg_side.py`, `data/reports/sg_side_rule.txt`): the ruptured
+generator's level rises more than the other's.
+- **Fitting:** the rule's direction was fitted on the 126 library SG runs and scored on the 84
+  held-out ones.
+- **Since the accident started:** the change in narrow-range level (`NSGA` vs `NSGB`) named
+  the side right in **84 of 84** held-out runs from minute 2 to minute 30. At minute 1 nothing
+  has moved yet (0.52).
+- **Within one 160 s window:** it is right only in the first 10 minutes, then fades to chance.
+  The app therefore measures the change since the start of the run.
+
+After the merge, the local check gives SGTR 1.00 and balanced accuracy **0.96**
+(`data/reports/separability_w16_sgtr.txt`). This is a quick local check, not a forecast of the
+platform.
+
+### The channels: what a control room measures, and only 12 of them
+
+The Omega encoder takes **at most 64 channels** a window. The first Optimize failed every
+trial on 89: "wider than the Omega engine's max_batch_size of 64 channel rows".
+
+**First cut, to 56 channels:** drop the 33 that only the simulator knows.
+
+| dropped | channels | why |
+|---|---|---|
+| the break itself | `WLR WTRA WTRB WBK MBK WFLB HLW RBLK SGLK` | leak and break flows **name the accident**: label leakage |
+| computed core state | `RH* TF* TPCT FRCL DNBR FRZR MH2 HUP` | reactivity terms, fuel and clad temperatures: not instrumented |
+| release / debris | `STRB STSG STTB DTHY DWB TDBR TSLP` | off-site release and dose estimates, severe-accident debris |
+| redundant | `RRCA RRCB RRCO` | ratios of the loop flows `WRCA WRCB` |
+
+**Second cut, to 12:** on 56 channels the platform scored only **0.63** macro-F1 on
+validation. The kNN compares whole windows across every channel, so dozens
+of channels that barely move in a given accident drown out the few that do.
+
+`prep/rank_channels.py` adds channels one at a time, each time the one that most raises the
+local check (`data/reports/channel_ranking.txt`). The curve flattens at 12, so `convert.py
+--keep` keeps these:
+
+| unit | channels |
+|---|---|
+| reactor, pressurizer | `VOID` RCS void · `LVPZ` pressurizer level · `HTR` pressurizer heater |
+| steam generators | `NSGA` `NSGB` SG A / B narrow-range level |
+| turbine | `TBLD` turbine load |
+| containment, ECCS | `LWRB` containment sump level · `TKLV` RWST volume |
+| radiation monitors | `RM1` containment air · `RM2` steam line · `RM3` condenser off-gas · `RM4` aux building air |
+
+With 12 channels and 11 states, the platform scored 0.739 on validation. It scored 0.795 after
+the SGTR merge. Switching to the `l1` metric or distance weights did not help.
+
+### The roles
+
+Runs are split **by run**, at random within each accident type (seed 20261211), so every type
+appears in every role. Hot- and cold-leg LOCA, and SG A and B ruptures, are split separately
+before merging.
+
+| role | runs | files | windows | labels |
+|---|---|---|---|---|
+| library (training) | 716 | **10, one per state** | 1,000 of 32 rows (100 per state) | the state, by filename |
+| validation | 178 | 178 | 887 of 32 rows | `label` column |
+| ↳ search subset | 36 (3 per source type) | | | scored during Optimize |
+| test | 178 | 178 | 1,932 platform windows of 16 | `label` column |
+| delivery | 121 | 121 | 1,318 platform windows of 16 | none (held back in `delivery_labels/`) |
+
+## Results
+
+Validation is the 36-run search subset; test and delivery are pooled over every window of
+every run. Macro-F1, then F1 per state:
+
+| | macro-F1 | FLB | LLB | LOCA | LR | MD | RI | RW | SGTR | SLBIC | SLBOC |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| validation (k 15) | 0.795 | 0.85 | 1.00 | 0.96 | 0.77 | 0.67 | 0.68 | 0.62 | 0.93 | 0.75 | 0.73 |
+| **test** (once) | **0.756** | 0.75 | 0.92 | 0.95 | 0.66 | 0.67 | 0.59 | 0.62 | 0.88 | 0.79 | 0.71 |
+| **delivery** | **0.787** | 0.85 | 0.94 | 0.99 | 0.73 | 0.68 | 0.63 | 0.57 | 0.93 | 0.83 | 0.72 |
+
+- **Setting:** window 16 rows (160 s), step 16, k 15, cosine, uniform weights. k 5 scored
+  0.773 and k 31 0.770 on validation.
+- **Delivery:** 121 runs, 1,318 windows, none invalid.
+- **Where it misses:** the reactivity accidents. Rod insertion, rod withdrawal and moderator
+  dilution all start as a power change with little else moving, and are confused with each
+  other and with load rejection.
+- **Every window counts, including the first.** The first window of a run often comes before
+  the plant has visibly moved, so a per-run "final call" would score higher than these numbers.
+
+**Platform objects** (production, project `OSM NPPAD`):
+
+| what | id |
+|---|---|
+| Optimize | `opt_54qjcj7h088teby0mzvgrh1yae`, trial `otr_12edmc3c569j78s9r9jg8tkzzj` |
+| promoted blueprint | `nppad-osm-base-otr_12edmc3c569j78s9r9jg8tkzzj` (`blp_78xf8vp5pq8hn9vgdngren2gj8`) |
+| fitted kNN | `aar_20sbkc0yga93qvnkbk4efr3542` |
+| test eval | `evl_5a7meacebm9fet78bhmvqqz6q7` |
+| embeddings blueprint | `nppad-osm-base-otr_12edmc3c569j78s9r9jg8tkzzj-embeddings` (`blp_72mkdv5mx88rprm52kkk29y28d`) |
+
+## Setup
+
+```sh
+cd nppad-osm
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt    # numpy, pandas, pyarrow, scipy
+cp .env.example .env               # then set ATAI_API_KEY (needed from Stage 4 on)
+```
+
+## The stages
+
+Everything runs from the project root.
+
+### Stage 0: download
+
+```sh
+python prep/download.py
+```
+
+This makes a sparse clone of the NPPAD repo at commit `a8d54ed`, with two folders:
+- `Operation_csv_data/`: the runs;
+- `Variable_Power_Data/`: kept for a later rare-event follow-up.
+
+**Expect:** `NPPAD at a8d54ed: 1217 run files`.
+
+### Stage 1: convert, prepare, check
+
+```sh
+python prep/convert.py --max-minutes 30 --merge LOCAC=LOCA SGATR=SGTR SGBTR=SGTR \
+    --keep NSGA RM2 LWRB LVPZ NSGB TBLD RM3 HTR RM1 TKLV RM4 VOID   # 1a
+python prep/prepare.py --index data/recordings/recordings.csv --out data/prepared \
+    --hz 0.1 --max-gap-s 15 --min-rows 32 --workers 8                # 1b
+python prep/check_states.py --index data/recordings/recordings.csv --prepared data/prepared \
+    --window 16 --out data/reports/separability_w16_sgtr.json        # 1c
+python prep/check_severity.py --max-minutes 30 --merge LOCAC=LOCA    # 1d (optional)
+python prep/rank_channels.py --max 32                                # 1e (optional; needs 1a without --keep)
+python prep/check_sg_side.py                                         # 1f (optional)
+```
+
+- **1a** writes one parquet per run to `data/recordings/`.
+  - **Timestamps** are epoch ms, one day apart per run, so no two runs overlap.
+  - **Labels:** `label` is the accident type, after the merges.
+  - **Channels:** it keeps the 12 channels above.
+  - **Recording names** are `<NPPAD type>_<run number>`, e.g. `SGBTR_042`; the run number is
+    the severity.
+  - **Roles:** it writes `recordings.csv` with the roles, and `search_validation.txt`.
+- **1b** checks each run's 10 s grid and cuts it into segments wherever the grid breaks. NPPAD's
+  grid is already exact. **Expect:** `1193 recordings, 212,855 rows`.
+- **1c** **Expect:** every state `ok`, balanced accuracy **0.96**. The lowest are RI 0.92 (mostly
+  RW) and LLB 0.94 (mostly LR).
+- **1d** breaks recall down by severity quartile and time into the run.
+- **1e** ranks channels by what each adds (run it on the 56-channel conversion).
+- **1f** reads the raw runs, so it can test SG channel pairs that aren't among the 12.
+
+### Stage 2: build the role files
+
+```sh
+python prep/build_roles.py --index data/recordings/recordings.csv --prepared data/prepared \
+    --out data/roles --window 32 --per-state 100 \
+    --search-validation $(cat data/recordings/search_validation.txt)
+```
+
+- **Normalisation:** z-scored with the library runs' statistics only.
+- **Library:** 100 windows of 32 rows per state, spread across the library runs as continuous
+  pieces with real timestamps.
+- **The platform window** (chosen in Optimize) should divide 32: so 16 or 32.
+
+**Expect:** 10 library files of 100 windows; `validation 178 files … 887 windows`,
+`test 178 … 882`, `delivery 121 … 602` (in windows of 32 rows).
+
+### Stage 3: preflight
+
+```sh
+python prep/preflight_roles.py --roles data/roles --prepared data/prepared \
+    --index data/recordings/recordings.csv
+```
+
+**Expect:** every check `PASS`, `config size ~29 KiB for 46 examples`, then
+`RESULT: PASS, ready for the OSM agent skill (Path 2)`.
+
+### Stages 4–9: on the platform
+
+`fit/` holds the OSM skill's Path 2 lifecycle scripts, which read `data/roles/manifest.json`
+directly. They take `ATAI_API_KEY` and `ATAI_API_ENDPOINT` from `.env`, but **a variable
+exported in your shell wins**. If your shell has another deployment's key, prefix every
+command with `env -u ATAI_API_KEY -u ATAI_API_ENDPOINT`, or `unset` both.
+
+```sh
+A="--roles data/roles --out fit/out --name nppad-osm"
+python fit/optimize.py $A --project "OSM NPPAD" --windows 16 --steps 16 \
+    --k 5 15 31 --metrics cosine --weights uniform --background     # 4: tail -f fit/out/optimize.log
+python fit/promote_and_test.py $A --background                     # 5: promote best, test once
+python fit/deliver.py $A --background                              # 6: package → batch → session
+python fit/score.py --roles data/roles --out fit/out               # 7: score the delivery
+python fit/serve.py --roles data/roles --out fit/out               # 8: optional, a window per query
+python fit/library_embeddings.py $A --view-dir app-serving/static  # 9: the app's library view
+python fit/cleanup.py --out fit/out                                # dry run; --yes to delete
+```
+
+**Changes from the skill's scripts:**
+- **`deliver.py` end-of-output check.** A run's last 1–15 rows never fill a 16-row window, so
+  a run's last prediction can end up to one window before the run's last row. The skill's
+  check waited for rows that never come and flagged 6 complete outputs as incomplete. It now
+  allows one window span plus a minute, as the skill's Path 1 runner already does.
+- **`library_embeddings.py` embeddings blueprint.** A package has no values, so the app needs
+  a blueprint with `output_embeddings: true`.
+  - **Registration:** the script registers the promoted blueprint's document as a **custom
+    blueprint** in the project (`POST /agents/blueprints`), with that value switched on. It
+    keeps the same fitted kNN.
+  - **Why not a copy:** copying the blueprint with that value as an override is refused,
+    because the fitted model depends on the blueprint's values.
+  - **Fallback:** the skill's 1-trial optimization runs only if registration is refused, or
+    with `--refit`.
+
+### The app
+
+```sh
+cd app-serving && npm install && npm run dev     # http://localhost:5183; npm run stop to end
+```
+
+It needs Stage 5 (`fit/out/test_state.json`) and Stage 9 (the library view) on the deployment
+in `.env`, and mosquitto. See [`app-serving/README.md`](app-serving/README.md).
+
+## Caveats
+
+- **Simulated data.** It's one simulator's model of one PWR design. Real plant data will have
+  noise, sensor faults and operator actions that PCTRAN doesn't.
+- **No normal operation.** The agent always names an accident. Telling "something is wrong"
+  from normal would need an AD agent on real normal-operation data.
+- **Test vs delivery** are both other severities of the same accidents on the same plant, so
+  neither is a "new plant" number.
+- **The SG side is a rule, not the model.** It needs the run's first row, which a live system
+  has only if it knows when the accident started (a trip or an alarm would mark it).
+
+## Data attribution
+
+NPPAD: *An open time-series simulated dataset covering various accidents for nuclear power
+plants*, Scientific Data (2022),
+[doi:10.1038/s41597-022-01879-1](https://doi.org/10.1038/s41597-022-01879-1).
+Data from [thu-inet/NuclearPowerPlantAccidentData](https://github.com/thu-inet/NuclearPowerPlantAccidentData),
+MIT licence.

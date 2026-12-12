@@ -1,0 +1,19 @@
+# local environment / OS noise
+# `.env` alone does NOT cover `.env.bak` / `.env.local` etc, and those hold the
+# same live API keys — match the whole family, then re-admit a committed sample.
+.env
+.env.*
+!.env.example
+.DS_Store
+._*
+__pycache__/
+.venv/
+
+# downloaded NPPAD runs and stage outputs (regenerable with prep/)
+data/raw/
+data/recordings/
+data/prepared/
+data/roles/
+data/roles-*/
+fit/out/
+fit/out-*/

@@ -1,0 +1,15 @@
+library   FLB__library.csv                   100 windows, 100 pieces from 60 recordings
+library   LLB__library.csv                   100 windows, 100 pieces from 61 recordings
+library   LOCA__library.csv                  100 windows, 100 pieces from 100 recordings
+library   LR__library.csv                    100 windows, 100 pieces from 59 recordings
+library   MD__library.csv                    100 windows, 100 pieces from 60 recordings
+library   RI__library.csv                    100 windows, 100 pieces from 49 recordings
+library   RW__library.csv                    100 windows, 100 pieces from 60 recordings
+library   SGATR__library.csv                 100 windows, 100 pieces from 60 recordings
+library   SGBTR__library.csv                 100 windows, 100 pieces from 66 recordings
+library   SLBIC__library.csv                 100 windows, 100 pieces from 61 recordings
+library   SLBOC__library.csv                 100 windows, 100 pieces from 60 recordings
+validation 178 files from 178 recordings, 887 windows of 32 rows
+test      178 files from 178 recordings, 882 windows of 32 rows
+delivery  121 files from 121 recordings, 602 windows of 32 rows
+wrote data/roles/ (manifest.json); check it with: python preflight_roles.py --roles data/roles

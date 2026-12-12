@@ -1,0 +1,30 @@
+overall balanced accuracy 0.79
+
+LLB: recall 0.90, runs 1..101
+  by severity quartile: {'lowest': 0.92, 'low': 0.91, 'high': 0.83, 'highest': 0.93}
+  by time into run:    {'first window': 1.0, 'windows 2-3': 0.99, 'later': 0.87}
+  misses go to:        {'LR': 104, 'MD': 31}
+LOCA: recall 0.55, runs 1..100
+  by severity quartile: {'lowest': 0.44, 'low': 0.67, 'high': 0.71, 'highest': 0.4}
+  by time into run:    {'first window': 0.68, 'windows 2-3': 0.67, 'later': 0.51}
+  misses go to:        {'LOCAC': 366, 'SLBIC': 15, 'FLB': 5}
+LOCAC: recall 0.41, runs 1..100
+  by severity quartile: {'lowest': 0.41, 'low': 0.26, 'high': 0.38, 'highest': 0.61}
+  by time into run:    {'first window': 0.12, 'windows 2-3': 0.31, 'later': 0.46}
+  misses go to:        {'LOCA': 560, 'SLBIC': 21, 'FLB': 12}
+LR: recall 0.75, runs 1..99
+  by severity quartile: {'lowest': 0.44, 'low': 0.67, 'high': 0.98, 'highest': 0.9}
+  by time into run:    {'first window': 0.77, 'windows 2-3': 0.95, 'later': 0.72}
+  misses go to:        {'LLB': 239, 'MD': 54, 'RI': 25}
+MD: recall 0.39, runs 1..97
+  by severity quartile: {'lowest': 0.38, 'low': 0.38, 'high': 0.41, 'highest': 0.4}
+  by time into run:    {'first window': 1.0, 'windows 2-3': 1.0, 'later': 0.27}
+  misses go to:        {'LLB': 817}
+
+median run length (min) and when MD/LLB/LR runs stop changing (max |z-diff| over channels < 0.01):
+  MD     length   106 min, last change at ~   33 min
+  LLB    length    92 min, last change at ~   29 min
+  LR     length    92 min, last change at ~   22 min
+  LOCA   length    68 min, last change at ~   68 min
+  LOCAC  length    82 min, last change at ~   82 min
+  SGATR  length    82 min, last change at ~   82 min

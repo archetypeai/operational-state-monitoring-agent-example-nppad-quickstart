@@ -1,0 +1,20 @@
+preflight: 488 role files in data/roles/
+  PASS  header                 488 pass, 0 warn, 0 fail
+  PASS  timestamp format       488 pass, 0 warn, 0 fail
+  PASS  grid                   488 pass, 0 warn, 0 fail
+  PASS  values                 488 pass, 0 warn, 0 fail
+  PASS  windows                488 pass, 0 warn, 0 fail
+  PASS  state by filename      11 pass, 0 warn, 0 fail
+  PASS  vs prepared            488 pass, 0 warn, 0 fail
+  PASS  labels                 356 pass, 0 warn, 0 fail
+  PASS  held-back labels       121 pass, 0 warn, 0 fail
+  PASS  manifest               
+  PASS  separation             
+  PASS  normalisation          
+  PASS  library balance        {'FLB': 100, 'LLB': 100, 'LOCA': 100, 'LR': 100, 'MD': 100, 'RI': 100, 'RW': 100, 'SGATR': 100, 'SGBTR': 100, 'SLBIC': 100, 'SLBOC': 100}
+  PASS  all states: validation 
+  PASS  all states: validation (search subset) 
+  PASS  all states: test       
+  PASS  all states: delivery   
+  PASS  config size            ~29 KiB for 47 examples
+RESULT: PASS, ready for the OSM agent skill (Path 2)

@@ -1,0 +1,88 @@
+{
+ "note": "The promoted model's library, recomputed in batch with output_embeddings on, on the 2 directions that best separate the states: unit-length embeddings, PCA to 50, LDA to 2. For drawing only.",
+ "blueprint": "nppad-osm-base-otr_12edmc3c569j78s9r9jg8tkzzj",
+ "channels": [
+  "LVPZ",
+  "VOID",
+  "NSGA",
+  "NSGB",
+  "TBLD",
+  "LWRB",
+  "HTR",
+  "RM1",
+  "RM2",
+  "RM3",
+  "RM4",
+  "TKLV"
+ ],
+ "states": [
+  "FLB",
+  "LLB",
+  "LOCA",
+  "LR",
+  "MD",
+  "RI",
+  "RW",
+  "SGTR",
+  "SLBIC",
+  "SLBOC"
+ ],
+ "embeddingDim": 768,
+ "totalDim": 9216,
+ "nReference": 2000,
+ "perState": {
+  "FLB": 200,
+  "LLB": 200,
+  "LOCA": 200,
+  "LR": 200,
+  "MD": 200,
+  "RI": 200,
+  "RW": 200,
+  "SGTR": 200,
+  "SLBIC": 200,
+  "SLBOC": 200
+ },
+ "windowSize": 16,
+ "stepSize": 16,
+ "normalize": true,
+ "projection": "lda",
+ "axes": [
+  "LD 1",
+  "LD 2"
+ ],
+ "separated": 0.718,
+ "layout": {
+  "ref": {
+   "offset": 0,
+   "shape": [
+    2000,
+    2
+   ]
+  },
+  "state": {
+   "offset": 16000,
+   "shape": [
+    2000
+   ]
+  },
+  "mean": {
+   "offset": 24000,
+   "shape": [
+    9216
+   ]
+  },
+  "pc0": {
+   "offset": 60864,
+   "shape": [
+    9216
+   ]
+  },
+  "pc1": {
+   "offset": 97728,
+   "shape": [
+    9216
+   ]
+  }
+ },
+ "dtype": "float32-le"
+}

@@ -1,0 +1,19 @@
+##### --max-minutes 40
+overall balanced accuracy 0.86
+LLB: recall 0.92, runs 1..101
+LOCA: recall 0.48, runs 1..100
+LOCAC: recall 0.41, runs 1..100
+LR: recall 0.94, runs 1..99
+MD: recall 1.00, runs 1..97
+##### --max-minutes 40 --merge LOCAC=LOCA
+overall balanced accuracy 0.95
+LLB: recall 0.92, runs 1..101
+LOCA: recall 0.96, runs 1..100
+LR: recall 0.93, runs 1..99
+MD: recall 1.00, runs 1..97
+##### --max-minutes 30 --merge LOCAC=LOCA
+overall balanced accuracy 0.96
+LLB: recall 0.98, runs 1..101
+LOCA: recall 0.95, runs 1..100
+LR: recall 0.98, runs 1..99
+MD: recall 1.00, runs 1..97

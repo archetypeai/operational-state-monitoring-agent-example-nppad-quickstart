@@ -1,0 +1,130 @@
+{
+ "window": 16,
+ "k": 15,
+ "recordings": 894,
+ "states": [
+  "FLB",
+  "LLB",
+  "LOCA",
+  "LR",
+  "MD",
+  "RI",
+  "RW",
+  "SGTR",
+  "SLBIC",
+  "SLBOC"
+ ],
+ "balanced_accuracy": 0.964,
+ "per_state": {
+  "FLB": {
+   "windows": 815,
+   "recall": 0.952,
+   "chance": 0.1,
+   "misses": {
+    "RW": 1,
+    "SLBIC": 38
+   },
+   "mostly_confused_with": "SLBIC",
+   "share_to_worst": 0.047
+  },
+  "LLB": {
+   "windows": 836,
+   "recall": 0.937,
+   "chance": 0.1,
+   "misses": {
+    "LR": 38,
+    "MD": 15
+   },
+   "mostly_confused_with": "LR",
+   "share_to_worst": 0.045
+  },
+  "LOCA": {
+   "windows": 1650,
+   "recall": 0.987,
+   "chance": 0.1,
+   "misses": {
+    "FLB": 3,
+    "SLBIC": 18
+   },
+   "mostly_confused_with": "SLBIC",
+   "share_to_worst": 0.011
+  },
+  "LR": {
+   "windows": 814,
+   "recall": 0.955,
+   "chance": 0.1,
+   "misses": {
+    "LLB": 6,
+    "MD": 25,
+    "RI": 6
+   },
+   "mostly_confused_with": "MD",
+   "share_to_worst": 0.031
+  },
+  "MD": {
+   "windows": 825,
+   "recall": 1.0,
+   "chance": 0.1,
+   "misses": {},
+   "mostly_confused_with": null,
+   "share_to_worst": 0.0
+  },
+  "RI": {
+   "windows": 621,
+   "recall": 0.921,
+   "chance": 0.1,
+   "misses": {
+    "LR": 13,
+    "RW": 36
+   },
+   "mostly_confused_with": "RW",
+   "share_to_worst": 0.058
+  },
+  "RW": {
+   "windows": 774,
+   "recall": 0.963,
+   "chance": 0.1,
+   "misses": {
+    "FLB": 1,
+    "RI": 28
+   },
+   "mostly_confused_with": "RI",
+   "share_to_worst": 0.036
+  },
+  "SGTR": {
+   "windows": 1727,
+   "recall": 0.996,
+   "chance": 0.1,
+   "misses": {
+    "RI": 3,
+    "RW": 2,
+    "SLBOC": 2
+   },
+   "mostly_confused_with": "RI",
+   "share_to_worst": 0.002
+  },
+  "SLBIC": {
+   "windows": 835,
+   "recall": 0.951,
+   "chance": 0.1,
+   "misses": {
+    "FLB": 30,
+    "LR": 1,
+    "MD": 8,
+    "SLBOC": 2
+   },
+   "mostly_confused_with": "FLB",
+   "share_to_worst": 0.036
+  },
+  "SLBOC": {
+   "windows": 825,
+   "recall": 0.973,
+   "chance": 0.1,
+   "misses": {
+    "MD": 22
+   },
+   "mostly_confused_with": "MD",
+   "share_to_worst": 0.027
+  }
+ }
+}

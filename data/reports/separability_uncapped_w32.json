@@ -1,0 +1,169 @@
+{
+ "window": 32,
+ "k": 15,
+ "recordings": 894,
+ "states": [
+  "FLB",
+  "LLB",
+  "LOCA",
+  "LOCAC",
+  "LR",
+  "MD",
+  "RI",
+  "RW",
+  "SGATR",
+  "SGBTR",
+  "SLBIC",
+  "SLBOC"
+ ],
+ "balanced_accuracy": 0.798,
+ "per_state": {
+  "FLB": {
+   "windows": 495,
+   "recall": 0.943,
+   "chance": 0.083,
+   "misses": {
+    "LOCAC": 1,
+    "MD": 12,
+    "SLBIC": 15
+   },
+   "mostly_confused_with": "SLBIC",
+   "share_to_worst": 0.03
+  },
+  "LLB": {
+   "windows": 1291,
+   "recall": 0.903,
+   "chance": 0.083,
+   "misses": {
+    "LR": 99,
+    "MD": 26
+   },
+   "mostly_confused_with": "LR",
+   "share_to_worst": 0.077
+  },
+  "LOCA": {
+   "windows": 874,
+   "recall": 0.549,
+   "chance": 0.083,
+   "misses": {
+    "FLB": 4,
+    "LLB": 1,
+    "LOCAC": 369,
+    "LR": 1,
+    "SLBIC": 19
+   },
+   "mostly_confused_with": "LOCAC",
+   "share_to_worst": 0.422
+  },
+  "LOCAC": {
+   "windows": 1027,
+   "recall": 0.395,
+   "chance": 0.083,
+   "misses": {
+    "FLB": 13,
+    "LLB": 3,
+    "LOCA": 576,
+    "LR": 1,
+    "RW": 2,
+    "SLBIC": 26
+   },
+   "mostly_confused_with": "LOCA",
+   "share_to_worst": 0.561
+  },
+  "LR": {
+   "windows": 1258,
+   "recall": 0.769,
+   "chance": 0.083,
+   "misses": {
+    "LLB": 225,
+    "MD": 49,
+    "RI": 16
+   },
+   "mostly_confused_with": "LLB",
+   "share_to_worst": 0.179
+  },
+  "MD": {
+   "windows": 1342,
+   "recall": 0.391,
+   "chance": 0.083,
+   "misses": {
+    "LLB": 817
+   },
+   "mostly_confused_with": "LLB",
+   "share_to_worst": 0.609
+  },
+  "RI": {
+   "windows": 418,
+   "recall": 0.959,
+   "chance": 0.083,
+   "misses": {
+    "LR": 3,
+    "RW": 14
+   },
+   "mostly_confused_with": "RW",
+   "share_to_worst": 0.033
+  },
+  "RW": {
+   "windows": 392,
+   "recall": 0.952,
+   "chance": 0.083,
+   "misses": {
+    "FLB": 1,
+    "LR": 1,
+    "RI": 17
+   },
+   "mostly_confused_with": "RI",
+   "share_to_worst": 0.043
+  },
+  "SGATR": {
+   "windows": 1037,
+   "recall": 0.927,
+   "chance": 0.083,
+   "misses": {
+    "LLB": 1,
+    "RW": 6,
+    "SGBTR": 68,
+    "SLBOC": 1
+   },
+   "mostly_confused_with": "SGBTR",
+   "share_to_worst": 0.066
+  },
+  "SGBTR": {
+   "windows": 1160,
+   "recall": 0.901,
+   "chance": 0.083,
+   "misses": {
+    "RW": 7,
+    "SGATR": 105,
+    "SLBOC": 3
+   },
+   "mostly_confused_with": "SGATR",
+   "share_to_worst": 0.091
+  },
+  "SLBIC": {
+   "windows": 632,
+   "recall": 0.899,
+   "chance": 0.083,
+   "misses": {
+    "FLB": 47,
+    "LLB": 6,
+    "LR": 4,
+    "MD": 2,
+    "SLBOC": 5
+   },
+   "mostly_confused_with": "FLB",
+   "share_to_worst": 0.074
+  },
+  "SLBOC": {
+   "windows": 1085,
+   "recall": 0.99,
+   "chance": 0.083,
+   "misses": {
+    "LLB": 5,
+    "MD": 6
+   },
+   "mostly_confused_with": "MD",
+   "share_to_worst": 0.006
+  }
+ }
+}

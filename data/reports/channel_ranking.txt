@@ -1,0 +1,14 @@
+9722 windows of 16 rows, 56 channels, 8 features each
+   1  +NSGA   balanced accuracy 0.525
+   2  +RM2    balanced accuracy 0.725
+   3  +LWRB   balanced accuracy 0.816
+   4  +LVPZ   balanced accuracy 0.879
+   5  +NSGB   balanced accuracy 0.898
+   6  +TBLD   balanced accuracy 0.909
+   7  +RM3    balanced accuracy 0.916
+   8  +HTR    balanced accuracy 0.923
+   9  +RM1    balanced accuracy 0.928
+  10  +TKLV   balanced accuracy 0.931
+  11  +RM4    balanced accuracy 0.933
+  12  +VOID   balanced accuracy 0.935
+  13  +RC87   balanced accuracy 0.935
