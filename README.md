@@ -17,6 +17,8 @@
   [LARCO quickstart](https://github.com/archetypeai/operational-state-monitoring-agent-example-larco-quickstart):
   `prep/` for Stages 0–3, `fit/` for the platform stages, `app-serving/` for the live app.
 
+![The app mid-run: a loss-of-coolant accident, window 6 of 11, the agent calls LOCA and the truth is still hidden](docs/app-mid-run.png)
+
 | stage | what happens | time |
 |---|---|---|
 | 0 | download NPPAD's accident runs (~700 MB) | ~2 min |
@@ -464,6 +466,17 @@ the Stage 5 model. It shows the plant, the twelve instruments, the accident the 
 each 160 s, the ten probabilities, a timeline, the embedding space and a log of state changes.
 The truth stays hidden until each run ends.
 
+| mid-run: the call, the truth hidden | the embedding space | the run ended: the truth revealed |
+|---|---|---|
+| ![Mid-run](docs/app-mid-run.png) | ![Embedding space](docs/app-embedding.png) | ![End of run](docs/app-end-of-run.png) |
+
+- **Mid-run:** the agent calls LOCA from the first window. The plant diagram tints the
+  containment, pressurizer and steam generators, where the instruments have moved most.
+- **The embedding space:** the 2,000 library windows on the two directions that best separate
+  the states, with the trail of this run's windows landing in the LOCA cloud.
+- **The run ended:** the page reveals the accident (a cold-leg LOCA, 11% of a 100 cm² break)
+  and how many windows the agent called right, 11 of 11.
+
 - **An embeddings blueprint.** The app's embedding trail and the library view need each
   window's embeddings.
   - **Why:** an agent returns embeddings only when its blueprint has
@@ -591,6 +604,7 @@ every run. Macro-F1, then F1 per state:
 | `data/roles/` | Stage 2's output: the role files Stages 3–9 read, and the held-back delivery labels |
 | `data/reports/` | the checks behind every choice: separability, severity, channel ranking, the SG rule, preflight |
 | `data/LICENSE-NPPAD.txt` | NPPAD's licence, for the data in `data/` |
+| `docs/` | the app's screenshots |
 
 `data/raw/`, `data/recordings/`, `data/prepared/` and `fit/out/` are rebuilt by the stages and not
 committed.

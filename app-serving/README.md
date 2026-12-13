@@ -9,6 +9,12 @@ promoted model and the same queries, one window at a time, as the plant data arr
 > The app holds a serving deployment while it runs and deletes it when it stops
 > ([Stop and clean up](#stop-and-clean-up)).
 
+![Mid-run: the agent calls LOCA at window 6 of 11; the truth is hidden](../docs/app-mid-run.png)
+
+| the embedding space, with this run's trail | the run ended: the truth revealed |
+|---|---|
+| ![Embedding space](../docs/app-embedding.png) | ![End of run](../docs/app-end-of-run.png) |
+
 - **Input:** the twelve control-room channels the agent is given, in their own units, grouped
   by plant unit. Each shows its trace since the accident started and its change in the library's
   standard deviations. A two-loop PWR diagram tints each unit by how far its instruments have
