@@ -45,7 +45,7 @@ from atai_http import (agents, check_auth, create_package, deploy, deployment_re
                        lifecycle_url, load_dotenv, open_session, package_ready, request, root, same_deployment,
                        wait_for)
 from common import load_manifest, log  # noqa: E402
-from score import scores  # noqa: E402
+from score_delivery import scores  # noqa: E402
 
 MODEL = "osm"         # the name a query gives in `model` (a served agent does not check it)
 MAX_WPQ = 16

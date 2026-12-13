@@ -391,17 +391,20 @@ python fit/score_delivery.py
 - **Pairing:** each prediction is paired with the held-back label at its window's last row
   (`data/roles/delivery_labels/`).
 - **Left out and counted:** windows the platform marked invalid.
-- **Reported:** macro-F1 and F1 per state, pooled over every window and per run, next to
-  Stage 5's test number.
-- **Reading the per-run lines:** each run is one accident, so a run's macro-F1 over the ten
-  states is at most 0.1. Read its own state's F1 instead.
+- **Reported:** macro-F1 and F1 per state over every window, next to Stage 5's test number.
+  Then one line per run: how many of its windows were called right, and what the others
+  were called. A run is one accident, so a macro-F1 per run would be capped at 0.1.
 
 **Expect** (ours):
 
 ```
 delivery: 121 recordings, 121 files, 1,318 windows scored; left out {'invalid': 0, 'no label at finish time': 0}
-  all                                      macro-F1 0.7865  FLB 0.85  LLB 0.94  LOCA 0.99  LR 0.73  MD 0.68  RI 0.63  RW 0.57  SGTR 0.93  SLBIC 0.83  SLBOC 0.72  windows 1,318
-  ...
+  all          macro-F1 0.7865  FLB 0.85  LLB 0.94  LOCA 0.99  LR 0.73  MD 0.68  RI 0.63  RW 0.57  SGTR 0.93  SLBIC 0.83  SLBOC 0.72  windows 1,318
+  per run: windows called right, and what the others were called
+    FLB_015      FLB    10/11   else LR 1
+    FLB_031      FLB    10/11   else SLBIC 1
+    ...
+    SLBOC_099    SLBOC   8/11   else LR 3
 next to the test: macro-F1 0.7558
 ```
 

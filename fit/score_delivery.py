@@ -90,9 +90,19 @@ def main():
         print(f"  WARNING: {len(missing)} delivery file(s) have no predictions: {missing}")
     if out["unknown_predictions"]:
         print(f"  WARNING: predictions outside the manifest's states: {out['unknown_predictions']}")
-    for name, r in [("all", out["all"])] + list(out["per_recording"].items()):
-        print(f"  {name:<40} macro-F1 {r['macro_f1']:.4f}  " + "  ".join(f"{s} {r['f1'][s]:.2f}" for s in states)
-              + f"  windows {r['windows']:,}")
+    r = out["all"]
+    print(f"  {'all':<12} macro-F1 {r['macro_f1']:.4f}  " + "  ".join(f"{s} {r['f1'][s]:.2f}" for s in states)
+          + f"  windows {r['windows']:,}")
+    # one accident per run, so a run's macro-F1 is capped at 1/len(states): show its windows called right
+    print("  per run: windows called right, and what the others were called")
+    for name in out["per_recording"]:
+        m = rec == name
+        truth = Counter(y[m]).most_common(1)[0][0]
+        right = int((p[m] == truth).sum())
+        wrong = Counter(p[m][p[m] != truth]).most_common()
+        out["per_recording"][name]["right"] = right
+        print(f"    {name:<12} {truth:<6} {right:>2}/{int(m.sum()):<2}"
+              + ("   else " + ", ".join(f"{s} {n}" for s, n in wrong) if wrong else ""))
     test = os.path.join(args.out, "test.json")
     if os.path.exists(test):
         t = json.load(open(test))
