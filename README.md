@@ -561,16 +561,6 @@ every run. Macro-F1, then F1 per state:
 - **Every window counts, including the first.** The first window of a run often comes before
   the plant has visibly moved, so a per-run "final call" would score higher than these numbers.
 
-**Platform objects** (production, project `OSM NPPAD`):
-
-| what | id |
-|---|---|
-| Optimize | `opt_54qjcj7h088teby0mzvgrh1yae`, trial `otr_12edmc3c569j78s9r9jg8tkzzj` |
-| promoted blueprint | `nppad-osm-base-otr_12edmc3c569j78s9r9jg8tkzzj` (`blp_78xf8vp5pq8hn9vgdngren2gj8`) |
-| fitted kNN | `aar_20sbkc0yga93qvnkbk4efr3542` |
-| test eval | `evl_5a7meacebm9fet78bhmvqqz6q7` |
-| embeddings blueprint | `nppad-osm-base-otr_12edmc3c569j78s9r9jg8tkzzj-embeddings` (`blp_72mkdv5mx88rprm52kkk29y28d`) |
-
 ## Caveats
 
 - **Simulated data.** It's one simulator's model of one PWR design. Real plant data will have
