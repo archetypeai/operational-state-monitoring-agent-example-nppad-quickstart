@@ -204,7 +204,7 @@ def main(argv=None):
     for check, (lv, msg) in role_checks(a.roles, m, stats, index).items():
         fails += lv == "FAIL"
         print(f"  {lv:<4}  {check:<22} {msg}")
-    print("RESULT: FAIL" if fails else "RESULT: PASS, ready for the OSM agent skill (Path 2)")
+    print("RESULT: FAIL" if fails else "RESULT: PASS, ready for Stage 4")
     return fails
 
 

@@ -32,7 +32,7 @@ SOURCE = {}          # ATAI_* variable -> "shell" or the .env path it came from
 def find_dotenv(start=None):
     """The nearest .env from `start` (default: the current folder) upwards, else the nearest
     from this script's folder upwards, else None. So one .env at the repo root serves every
-    skill, as the model skills' python-dotenv lookup does, while a closer one still wins."""
+    script, while a closer one still wins."""
     for base in ([start] if start else [os.getcwd(), os.path.dirname(os.path.abspath(__file__))]):
         d = os.path.abspath(base)
         while True:

@@ -7,7 +7,7 @@ library_embeddings.py and a serving app left on the platform.
 
 From the packages recorded in <out>/:
   app_serving_state.json   a serving app's, if its bridge was killed before it could delete
-                           them (the bridge pattern in SKILL.md writes this file).
+                           them (app-serving's bridge writes this file).
   library_state.json       library_embeddings.py's (its embeddings blueprint is kept for a rerun).
   library_serving_state.json  library_embeddings.py --serving's serving deployment, if it was
                            killed before it could delete it.
@@ -69,8 +69,6 @@ def main(argv=None):
         if not same_deployment(st):
             sys.exit(f"{STATES[what]} is from {st['endpoint']}, a different deployment from {root()}: "
                      f"set .env to that deployment")
-        if st.get("bundle"):
-            sys.exit(f"{STATES[what]} holds bundle ids from before packages: delete them with the bundle-era cleanup.py")
 
     def exists(pkg):
         try:

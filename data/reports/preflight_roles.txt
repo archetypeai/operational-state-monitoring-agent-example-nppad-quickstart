@@ -17,4 +17,4 @@ preflight: 487 role files in data/roles/
   PASS  all states: test       
   PASS  all states: delivery   
   PASS  config size            ~29 KiB for 46 examples
-RESULT: PASS, ready for the OSM agent skill (Path 2)
+RESULT: PASS, ready for Stage 4

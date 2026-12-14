@@ -32,8 +32,8 @@ the windows that cross a join between the file's pieces (training skips those). 
 session for the whole library: no job slots, queue or 2-hour cap on the free trial. With
 --session, a session already running the embeddings blueprint (a live app's) is used and left
 running; otherwise a package, serving deployment and session are made and deleted at the end
-(ids in <out>/library_serving_state.json until then). Measured on the AD skill's SKAB library
-(2026-10-31): the same 1,950 windows as batch, embeddings within 4.0e-6.
+(ids in <out>/library_serving_state.json until then). Measured on another library
+(1,950 windows): the same windows as batch, embeddings within 4.0e-6.
 
 The view is the two directions that best separate the states: each embedding scaled to unit
 length (the model compares by cosine), PCA to 50 dimensions, then linear discriminant analysis
@@ -406,8 +406,6 @@ def main(argv=None):
         sys.exit(f"{sp} is from {state['endpoint']}, a different deployment from {root()}: "
                  f"move it aside, or set .env to that deployment")
     save = lambda: json.dump(state, open(sp, "w"), indent=1)  # noqa: E731
-    if state.get("bundle"):
-        sys.exit(f"{sp} is from a bundle run: move it and {args.out}/library_embeddings/ aside")
 
     if args.serving:
         ssp = os.path.join(args.out, "library_serving_state.json")

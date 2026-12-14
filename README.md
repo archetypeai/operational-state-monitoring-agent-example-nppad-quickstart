@@ -78,6 +78,8 @@ As-is, a local kNN on held-out runs scored **0.80** balanced accuracy
 2. **Hot- and cold-leg LOCA look alike** (~50/50 confusion at every severity and time).
    The plant variables don't show where the break is. **→ Merge them into `LOCA`.**
 
+`data/reports/cap_and_merge_variants.txt` has the check for each cap and merge tried.
+
 A third choice came after the first Optimize:
 
 3. **The model can't tell SG A from SG B tube rupture.** With 11 states, SGATR and SGBTR scored
@@ -255,11 +257,11 @@ python prep/preflight_roles.py
 ```
 
 **Expect:** every check `PASS`, `config size ~29 KiB for 46 examples`, then
-`RESULT: PASS, ready for the OSM agent skill (Path 2)`.
+`RESULT: PASS, ready for Stage 4`.
 
 ### Before Stage 4: the platform scripts
 
-`fit/` holds the OSM skill's Path 2 lifecycle scripts, which read `data/roles/manifest.json`
+`fit/` holds the platform scripts, Stages 4–9, which read `data/roles/manifest.json`
 directly. They take `ATAI_API_KEY` and `ATAI_API_ENDPOINT` from `.env`, but **a variable
 exported in your shell wins**. If your shell has another deployment's key, prefix every
 command with `env -u ATAI_API_KEY -u ATAI_API_ENDPOINT`, or `unset` both. Every script
@@ -375,11 +377,8 @@ Ours took about 4 minutes, 3.5 of them in the session.
 
 **About the end-of-output check:** a session can report `completed` before its last output is
 fully written, so the script waits until each run's predictions reach that run's last row.
-- **The problem:** a run's last 1–15 rows never fill a 16-row window, so its last prediction
-  can end up to a window before the run does. The skill's check waited for rows that never
-  come.
-- **The change here:** the check allows one window span plus a minute (`fit/deliver.py`), as
-  the skill's Path 1 runner does.
+A run's last 1–15 rows never fill a 16-row window, so its last prediction can end up to a
+window before the run does: the check allows one window span plus a minute.
 
 **Writes:** `fit/out/delivery/<run>.csv` and `fit/out/delivery/runs.json`. `--resume` collects
 the sessions without starting new ones.
@@ -487,7 +486,7 @@ The truth stays hidden until each run ends.
     with that value on, and it keeps the same fitted kNN.
   - **Why not a copy:** copying the blueprint with the value as an override is refused, because
     the fitted model depends on the values.
-  - **Fallback:** the skill's 1-trial optimization runs if registration is refused, or with
+  - **Fallback:** a 1-trial optimization at the promoted setting runs if registration is refused, or with
     `--refit`.
 - **The library view.** The model is a registry artifact, so the library it compares windows
   with can't be read back.

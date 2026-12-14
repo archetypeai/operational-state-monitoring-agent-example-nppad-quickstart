@@ -131,7 +131,7 @@ def main(argv=None):
     window = values["window_size"]
     if "data_columns" not in values:
         sys.exit(f"{promoted} doesn't pin data_columns, which serving reads from values: "
-                 f"optimize again with this skill's optimize.py, which pins them")
+                 f"optimize again with fit/optimize.py, which pins them")
     files = manifest["delivery"]["files"]
     if args.files:
         files = [f for f in files if any(s in f["file"] for s in args.files)] or sys.exit(f"no delivery file matches {args.files}")

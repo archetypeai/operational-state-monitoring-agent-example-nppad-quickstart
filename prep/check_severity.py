@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stage 1d: where do the separability misses come from? Recall by severity (run number) and by time into the run.
 
-Same features and kNN as the data-prep skill's check_states.py, but 5-fold grouped by run
+Same features and kNN as check_states.py, but 5-fold grouped by run
 (not leave-one-out) so it runs in seconds, on library + validation runs.
 """
 import argparse, os, sys
