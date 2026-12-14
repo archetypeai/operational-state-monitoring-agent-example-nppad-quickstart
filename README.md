@@ -36,6 +36,10 @@
 
 Platform times are from production on 2026-12-11. They depend on the queue.
 
+**Free trial:** every stage also runs on a free-trial key (`try.archetypeai.app`, 2026-12-14),
+with the same scores at every stage and about the same times. The one difference is in
+Stage 9: see its fallback.
+
 ## The scenario
 
 - **A plant operator needs to know which accident is in progress** as early as possible, from
@@ -154,7 +158,7 @@ cd nppad-osm
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt    # numpy, pandas, pyarrow, scipy
-cp .env.example .env               # then set ATAI_API_KEY (needed from Stage 4 on)
+cp .env.example .env               # then set ATAI_API_KEY (needed from Stage 4 on); for a free-trial key, use its endpoint
 ```
 
 ### Shortcut: skip Stages 0–3
@@ -487,7 +491,9 @@ The truth stays hidden until each run ends.
   - **Why not a copy:** copying the blueprint with the value as an override is refused, because
     the fitted model depends on the values.
   - **Fallback:** a 1-trial optimization at the promoted setting runs if registration is refused, or with
-    `--refit`.
+    `--refit`. The free trial refuses it ("Creating blueprints is not available in the free
+    trial"), so there the script takes the fallback by itself: about 2½ more minutes, and the
+    same view.
 - **The library view.** The model is a registry artifact, so the library it compares windows
   with can't be read back.
   - **What the script does:** it runs the 10 library files through the embeddings blueprint in
