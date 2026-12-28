@@ -1,5 +1,7 @@
 # Operational State Monitoring on a nuclear power plant (NPPAD)
 
+> **New to Newton?** [Request a free 14-day trial](https://www.archetypeai.io/try-newton?utm_source=github&utm_campaign=free-trial&utm_content=operational-state-monitoring-agent-example-nppad-quickstart&utm_medium=readme) to get an API key. No credit card needed.
+
 ## TL;DR
 
 - **What:** an agent that labels each 160 s window of a pressurized water reactor's plant data
