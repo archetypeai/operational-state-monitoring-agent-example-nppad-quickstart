@@ -38,6 +38,9 @@
 
 Platform times are from production on 2026-12-11. They depend on the queue.
 
+The scripts call the platform with the official python client, `archetypeai`. Run again on
+2026-12-29 before and after that change, Stages 4 to 9 gave identical results on production.
+
 **Free trial:** every stage also runs on a free-trial key (`try.archetypeai.app`, 2026-12-14),
 with the same scores at every stage and about the same times. The one difference is in
 Stage 9: see its fallback.
@@ -159,7 +162,7 @@ before merging.
 cd nppad-osm
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt    # numpy, pandas, pyarrow, scipy
+pip install -r requirements.txt    # numpy, pandas, pyarrow, scipy, the official python client
 cp .env.example .env               # then set ATAI_API_KEY (needed from Stage 4 on); for a free-trial key, use its endpoint
 ```
 
@@ -492,7 +495,7 @@ The truth stays hidden until each run ends.
     with that value on, and it keeps the same fitted kNN.
   - **Why not a copy:** copying the blueprint with the value as an override is refused, because
     the fitted model depends on the values.
-  - **Fallback:** a 1-trial optimization at the promoted setting runs if registration is refused, or with
+  - **Fallback:** a 1-trial optimization at the promoted setting runs if creating it is refused (403), or with
     `--refit`. The free trial refuses it ("Creating blueprints is not available in the free
     trial"), so there the script takes the fallback by itself: about 2½ more minutes, and the
     same view.
@@ -590,7 +593,7 @@ every run. Macro-F1, then F1 per state:
 | `prep/check_states.py`, `prep/check_sg_side.py` | Stage 1: separability; the SG A / B side rule |
 | `prep/check_severity.py`, `prep/rank_channels.py` | how the 30-minute cap, the merges and the 12 channels were chosen |
 | `prep/build_roles.py`, `prep/preflight_roles.py`, `prep/osm_common.py` | Stages 2 and 3 |
-| `fit/atai_http.py`, `fit/common.py`, `fit/background.py` | stdlib platform helpers, the manifest, `--background` |
+| `fit/atai_api.py`, `fit/common.py`, `fit/background.py` | platform helpers on the official python client, the manifest, `--background` |
 | `fit/optimize.py` | Stage 4 |
 | `fit/test.py` | Stage 5: promote, then test once |
 | `fit/deliver.py` | Stage 6 |
