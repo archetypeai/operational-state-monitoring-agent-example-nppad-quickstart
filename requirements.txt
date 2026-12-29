@@ -1,6 +1,7 @@
-# The OSM data-prep scripts: local only, no API key.
+# The data-prep scripts (local) and the platform scripts (the official python client)
 #   pip install -r requirements.txt
 numpy>=2.3
 pandas>=2.0
 pyarrow>=14
 scipy>=1.11
+archetypeai>=26.12.7.0,<27
